@@ -1,0 +1,75 @@
+name: Verify Linux Pipeline & Publish Release
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Make setup.sh executable and run setup
+        run: |
+          chmod +x scripts/setup.sh
+          bash scripts/setup.sh
+
+      - name: Syntax check all Python scripts
+        run: python3 -m py_compile scripts/make_grid.py scripts/build_ttf.py scripts/render_specimen.py
+
+      - name: Run full Linux smoke test (grid -> build_ttf -> render_specimen)
+        run: |
+          python3 scripts/make_grid.py --out-dir /tmp/fm_test/grids
+          python3 - <<'EOF'
+          import json
+          from pathlib import Path
+          from PIL import Image, ImageDraw
+
+          manifest = json.loads(Path("/tmp/fm_test/grids/grid_manifest.json").read_text())
+          filled = []
+          for idx, sh in enumerate(manifest["sheets"], start=1):
+              img = Image.open(sh["file"]).convert("RGB")
+              draw = ImageDraw.Draw(img)
+              for cell in sh["cells"]:
+                  cx = (cell["x0"] + cell["x1"]) // 2
+                  cy = (cell["y0"] + cell["y1"]) // 2
+                  ch = cell["char"]
+                  if ch in ("T", "V"):
+                      draw.rectangle([cx - 60, cy - 80, cx + 60, cy - 60], fill=(0, 0, 0))
+                      draw.rectangle([cx - 12, cy - 80, cx + 12, cy + 75], fill=(0, 0, 0))
+                  else:
+                      draw.ellipse([cx - 48, cy - 50, cx + 48, cy + 75], outline=(0, 0, 0), width=18)
+              out_p = f"/tmp/fm_test/filled_{idx}.png"
+              img.save(out_p)
+              filled.append(out_p)
+
+          cfg = {
+              "font_name": "Wijaya",
+              "slug": "wijaya",
+              "manifest_path": "/tmp/fm_test/grids/grid_manifest.json",
+              "filled_sheets": filled,
+              "out_dir": "/tmp/fm_test/out",
+              "style": {
+                  "connection_mode": "swash_tuck",
+                  "slant_angle": "auto",
+                  "curve_mode": "smooth",
+                  "spacing_tightness": 0.95
+              },
+              "kern_overrides": {}
+          }
+          Path("/tmp/fm_test/cfg.json").write_text(json.dumps(cfg))
+          EOF
+          python3 scripts/build_ttf.py /tmp/fm_test/cfg.json
+          python3 scripts/render_specimen.py /tmp/fm_test/out/wijaya.ttf --font-name "Wijaya" --out-dir /tmp/fm_test/out --hero-word "The AVATAR"
+          ls -lh /tmp/fm_test/out/wijaya.ttf /tmp/fm_test/out/wijaya_thumbnail_1.png /tmp/fm_test/out/wijaya_thumbnail_bg.png
