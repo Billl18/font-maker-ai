@@ -294,6 +294,8 @@ def build_font(config_path: Path, allow_clipped: bool = False) -> Path:
     # Load character masks either from grid manifest/sheets or explicit char->image map
     char_cells: list[tuple[str, np.ndarray, float]] = []  # (char, mask, baseline_px_in_cell)
     clipped_items: list[tuple[str, np.ndarray, list[str]]] = []
+    missing_cells: list[str] = []
+    gutter_leaks: list[str] = []
     manifest_path = cfg.get("manifest") or cfg.get("manifest_path")
     filled_sheets = cfg.get("filled_sheets") or cfg.get("rendered_sheets")
     if manifest_path:
@@ -310,18 +312,40 @@ def build_font(config_path: Path, allow_clipped: bool = False) -> Path:
             if exp_w and exp_h and pil_img.size != (exp_w, exp_h):
                 pil_img = pil_img.resize((int(exp_w), int(exp_h)), Image.Resampling.LANCZOS)
             arr = np.array(pil_img)
+
+            # Check interior gutters between boxes for ink spilling or drifting outside cells
+            sheet_ink = extract_ink_mask(arr)
+            gutter_mask = sheet_ink.copy()
+            min_x0 = min(c["x0"] for c in sh["cells"])
+            min_y0 = min(c["y0"] for c in sh["cells"])
+            max_x1 = max(c["x1"] for c in sh["cells"])
+            max_y1 = max(c["y1"] for c in sh["cells"])
             for cell in sh["cells"]:
+                x0, y0, x1, y1 = cell["x0"], cell["y0"], cell["x1"], cell["y1"]
+                gutter_mask[max(0, y0 - 2):min(arr.shape[0], y1 + 2), max(0, x0 - 2):min(arr.shape[1], x1 + 2)] = False
+                # Exclude small gutter character label zone directly above top-left of each cell
+                gutter_mask[max(0, y0 - 28):y0, x0:min(arr.shape[1], x0 + 36)] = False
+            inner_gutter = gutter_mask[min_y0:max_y1, min_x0:max_x1]
+            leak_px = int(np.sum(inner_gutter))
+            if leak_px >= 40:
+                gutter_leaks.append(f"sheet_{idx + 1} ({img_path.name}: {leak_px}px ink spilled outside boxes)")
+
+            for cell in sh["cells"]:
+                ch = cell["char"]
                 crop = arr[cell["y0"]:cell["y1"], cell["x0"]:cell["x1"]]
                 mask = extract_ink_mask(crop)
-                # Strip only outer 2px where the blue frame sits, then inspect 3px inner edge for clipped ink
+                # Strip only outer 2px where the blue frame sits, then inspect 4px inner edge for clipped ink
                 mask[:2, :] = False; mask[-2:, :] = False
                 mask[:, :2] = False; mask[:, -2:] = False
+                ink_count = int(np.sum(mask))
+                if ink_count < 15 and (("A" <= ch <= "Z") or ("a" <= ch <= "z") or ("0" <= ch <= "9")):
+                    missing_cells.append(ch)
                 clip_sides = check_cell_edge_clipping(mask, pad=4)
                 if clip_sides:
-                    clipped_items.append((cell["char"], mask.copy(), clip_sides))
+                    clipped_items.append((ch, mask.copy(), clip_sides))
                 base_px = rel_base * crop.shape[0]
                 if np.any(mask):
-                    char_cells.append((cell["char"], mask, base_px))
+                    char_cells.append((ch, mask, base_px))
     elif "glyph_images" in cfg:
         rel_base = float(cfg.get("baseline_rel", 0.65))
         for ch, img_file in cfg["glyph_images"].items():
@@ -335,6 +359,17 @@ def build_font(config_path: Path, allow_clipped: bool = False) -> Path:
     else:
         raise ValueError("Config must specify either 'manifest' or 'glyph_images'.")
 
+    if missing_cells or gutter_leaks:
+        issues = []
+        if missing_cells:
+            issues.append(f"Missing/empty grid cells: {','.join(missing_cells)}")
+        if gutter_leaks:
+            issues.append(f"Gutter drift/spill outside boxes: {'; '.join(gutter_leaks)}")
+        msg = f"[GRID-ERROR] {' | '.join(issues)}. Regenerate grid sheet with aligned letters strictly inside each frame!"
+        if not allow_clipped:
+            raise RuntimeError(msg)
+        print(f"[warn] {msg}")
+
     if clipped_items:
         audit_path = out_ttf.parent / f"{slug}_clip_audit.png"
         save_clip_audit_sheet(clipped_items, audit_path)
@@ -347,6 +382,8 @@ def build_font(config_path: Path, allow_clipped: bool = False) -> Path:
         if not allow_clipped:
             raise RuntimeError(msg)
         print(f"[warn] {msg}")
+    else:
+        print(f"[ok] Grid QA passed: {len(char_cells)} glyphs strictly inside boxes (0 clipped, 0 missing, 0 gutter leaks)")
 
     if not char_cells:
         raise RuntimeError("No glyph ink found in any input images.")

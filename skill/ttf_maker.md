@@ -30,10 +30,10 @@ Before generating a single glyph, carefully inspect the FIFO reference image fro
 | **Monospace / Coding / Typewriter** | `monospace` | `1.00` | `balanced` | Fixed uniform advance width across every glyph, zero kerning |
 | **Pixel / Arcade / Bitmap 8-bit** | `separate` | `1.05` | `pixel` | Sharp orthogonal pixel stair-steps (`curve_mode: "pixel"` keeps crisp grid corners without rounding!) |
 
-### B. 60–70% Similarity + 30–40% Original Variation (ANTI-PLAGIARISM)
-**NEVER trace the reference image directly or clone it 1:1.** Instead:
-- **Keep 60–70% DNA**: overall genre (e.g., high-contrast calligraphic serif, chunky groovy display, crisp neo-grotesque), stroke weight contrast, general posture/slant angle, and mood/theme (e.g., Islamic ornament feel, vintage editorial, Nusantara/Javanese heritage, futuristic cyber).
-- **Innovate 30–40% Original Details**: invent distinct terminal shapes (ball terminals vs. tear-drop vs. sharp bevels), alter crossbar curvature (`A`, `H`, `t`, `f`), vary aperture openness (`c`, `e`, `s`), redesign capital swashes (`T`, `S`, `R`, `Q`, `g`, `y`), or adjust x-height ratio so the final typeface is unmistakably an **original creation** inspired by the reference.
+### B. 70% Similarity + 30% Specific Edits Blueprint (MANDATORY & ANTI-PLAGIARISM)
+**NEVER trace the reference image directly or clone it 1:1.** Before calling any image generation tool, you MUST write an explicit 70/30 design plan (`work/style_blueprint.txt`) stating:
+1. **What 70% DNA to KEEP from the attached reference image**: exact typeface genre, stroke contrast ratio, posture/slant angle, weight feel, and thematic mood.
+2. **What 30% details to EDIT / REDESIGN away from the reference image**: concretely list what you are changing (e.g., convert rounded ball terminals into crisp chiseled spurs, widen counters on `a/e/s`, redesign `T/S/R/Q` swash flourishes, alter crossbar curve on `A/H/f/t`, adjust x-height proportion) so the generated font is genuinely original and copyright-safe.
 
 ### C. Aesthetic Naming Convention
 Choose **1–2 aesthetic vocabulary words** mixing **Indonesian & foreign (Latin/French/Japanese/Nordic/Sanskrit/Arabic-inspired) elegance** that match the font's personality:
@@ -56,23 +56,30 @@ This creates 3 template PNGs + `work/grids/grid_manifest.json` (`360x420` tall c
 - `sheet_2_lower.png`: Lowercase `a b c d e f g h i j k l m n o p q r s t u v w x y z` (and 2 empty cells)
 - `sheet_3_num_sym.png`: Digits & punctuation `0 1 2 3 4 5 6 7 8 9 . , ! ? - & : ' " / ( )`
 
-### Generating Filled Sheets with Image Generation Tool
-For each of the 3 grid sheets, feed the blank `sheet_1_upper.png` / `sheet_2_lower.png` / `sheet_3_num_sym.png` AND the style description + reference inspiration to your image generation / editing tool with strict constraints:
+### Generating Filled Sheets with Image Generation Tool (MANDATORY MULTI-IMAGE INPUTS)
+Always pass actual image attachments to your image generation / editing tool (never text-only guesses!):
+- **Sheet 1 (`sheet_1_upper.png`)**: MUST attach BOTH **(1) blank `work/grids/sheet_1_upper.png`** AND **(2) the original Drive reference image (`ref_image`)**, with a prompt spelling out your concrete **70% similarities to preserve** + **30% structural edits to apply** from `work/style_blueprint.txt`.
+- **Sheet 2 (`sheet_2_lower.png`) & Sheet 3 (`sheet_3_num_sym.png`)**: MUST attach **(1) blank `sheet_2_lower.png` / `sheet_3_num_sym.png`**, **(2) `work/filled_sheet_1.png` (passed QA)**, AND **(3) the original Drive reference image**, instructing the model to match `filled_sheet_1.png`'s exact stroke weight, contrast, slant, and 70/30 edited style across lowercase `a-z`, digits `0-9`, and symbols!
+
+Strict drawing constraints inside EVERY image-gen prompt:
 1. Keep `#FFFFFF` pure background and light-blue box/baseline guides intact (do NOT darken the guide lines).
 2. Render each exact character shown in that box in **pure solid black `#000000` vector-clean silhouettes** (zero gray drop shadows, zero gradients, zero texture noise inside letters).
-3. **CRITICAL 4-SIDED SAFE ZONE (TOP, BOTTOM, LEFT, RIGHT)**: Draw glyphs slightly smaller inside each cell (~70–78% of box width/height) centered on the blue **baseline**, leaving at least **12–20 px of clean white margin inside all 4 sides** of every blue frame.
+3. **CRITICAL 4-SIDED SAFE ZONE (TOP, BOTTOM, LEFT, RIGHT)**: Draw glyphs comfortably scaled inside each cell (~68–76% of box width/height) centered horizontally on the blue **baseline**, leaving at least **15–24 px of clean white margin inside all 4 sides** of every blue frame — **ZERO ink may leak outside boxes into the white gutters!**
    - **Descenders (`f, g, j, p, q, y, z`)**: loops/tails must finish cleanly above/on the bottom `descender_y` dashed line — NEVER touching or sliced flat by the bottom box border!
    - **Ascenders & Capitals (`T, S, Q, A, W, M, b, d, h, k, l`)**: flourishes, swashes, and widest serifs/crossbars must NEVER touch top, left, or right box borders!
 4. Keep **consistent stroke weight, contrast ratio, x-height, and italic slant angle** across Sheet 1 (`A-Z`), Sheet 2 (`a-z`), and Sheet 3 (`0-9 & punctuation`) so lowercase `e, h` harmonize naturally with uppercase `T, A`.
 
-### Mandatory Pre-Trace Visual QA on Generated Grids (4-Side Clip Audit)
+### Mandatory Pre-Trace Visual QA on Generated Grids (4-Side Clip & Alignment Audit)
 Before running `build_ttf.py`, visually inspect EVERY filled grid image (`filled_sheet_1.png`, `filled_sheet_2.png`, `filled_sheet_3.png`) carefully:
-1. **Verify NO edge clipping on all 4 sides (`TOP`, `BOTTOM`, `LEFT`, `RIGHT`)**: zoom in mentally on `f, g, j, p, q, y`, capital `A, J, M, Q, S, T, W`, and digits `0-9`. If ANY stroke touches a border or ends in a **flat horizontal/vertical slice** where the frame cuts it off, **DO NOT trace it** — regenerate that sheet cleanly (instructing slightly smaller glyph scale inside boxes) OR cleanly fix the grid padding first!
-2. Verify no missing cell, no duplicated letter (`N` twice instead of `M`/`N`), and clear distinction between `O` vs `0`, `I` vs `l` vs `1`.
+1. **Verify NO edge clipping or out-of-box drift on all 4 sides (`TOP`, `BOTTOM`, `LEFT`, `RIGHT`)**: verify every letter sits cleanly inside its blue frame with white buffer around all 4 edges, zero ink spilling into inter-cell gutters, and zero missing boxes (`A-Z`, `a-z`, `0-9`). Pay extra attention to `f, g, j, p, q, y`, capital `A, J, M, Q, S, T, W`.
+2. Verify no duplicated letter (`N` twice instead of `M`/`N`) and clear distinction between `O` vs `0`, `I` vs `l` vs `1`.
 3. Verify none of the blue guide lines became dark grey/black.
 
 > [!IMPORTANT]
-> `build_ttf.py` enforces an automatic **4-side border-clipping gate** on every cell before writing `.ttf`. If it raises `[CLIP-ERROR]` and outputs `output/<slug>/<slug>_clip_audit.png`, **NEVER pass `--allow-clipped` to bypass it!** Inspect `_clip_audit.png`, fix/regenerate the offending sheet with proper inner margins, and re-run cleanly.
+> `build_ttf.py` automatically enforces **3 strict grid gates** before building `.ttf`:
+> - `[GRID-ERROR]` if any `A-Z/a-z/0-9` cell is empty OR ink leaks >=40px into the inter-box gutters!
+> - `[CLIP-ERROR]` + `output/<slug>/<slug>_clip_audit.png` if any glyph touches or is cut by `TOP`, `BOTTOM`, `LEFT`, or `RIGHT` border!
+> **NEVER bypass these errors with `--allow-clipped`!** Always fix/regenerate the offending sheet first so glyphs sit cleanly inside the grid. Print `[ok] Grid QA passed` in your final report to confirm to the user!
 
 ---
 
