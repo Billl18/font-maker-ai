@@ -1,0 +1,169 @@
+# Universal TTF Font Maker & Optical Kerning Skill (`ttf_maker.md`)
+
+> **READ THIS SKILL COMPLETELY BEFORE RUNNING ANY COMMAND OR SCRIPT.**
+> Designed for creating commercial-grade `.ttf` fonts across **ALL typography styles** (Serif, Sans-Serif, Display, Swash Calligraphy, Connected Script, Brush, Monospace, Pixel) with automated **Deskewed Optical Scanline Contour Kerning**.
+
+---
+
+## 0. Hard Sandbox & Tooling Rules
+1. **NEVER execute inline Python (`python3 -c "..."`)** for tracing, kerning, or image rendering. Always invoke the tested repo scripts:
+   - `python3 scripts/make_grid.py ...`
+   - `python3 scripts/build_ttf.py <font_config.json>`
+   - `python3 scripts/render_specimen.py ...`
+   Writing standalone ad-hoc Python files via `write_file` is ONLY allowed for temporary helper scripts (e.g., Drive upload helper or inspecting grid paths), NEVER to replace `build_ttf.py` or `render_specimen.py`.
+2. **Pre-flight setup**: Run `bash scripts/setup.sh` at the start of every task so `fonttools`, `potracer`, `uharfbuzz`, `pillow`, and `numpy` are ready.
+
+---
+
+## 1. Visual Style Analysis & Copyright-Safe 60–70% Variation Rule
+
+Before generating a single glyph, carefully inspect the FIFO reference image from `Referensi Font` and classify it into a concrete font blueprint:
+
+### A. Typography Classification Matrix (`font_config.json` parameters)
+| Detected Reference Style | `connection_mode` | `spacing_tightness` | `curve_mode` | Visual Design Rule |
+|---|---|---|---|---|
+| **Modern Sans / Geometric / Grotesk** | `separate` | `1.00` – `1.08` | `smooth` | Clean uniform or slight contrast stems, crisp terminals, geometric counters |
+| **Editorial Serif / High-Contrast Serif** | `separate` | `0.95` – `1.02` | `smooth` | Wedge/bracketed/hairline serifs, clear vertical stress contrast |
+| **Display / Retro / Groovy / Stencil / Techno** | `separate` | `0.90` – `1.00` | `smooth` | Bold silhouette personality, playful ink traps or flares |
+| **Swash Calligraphy / Elegant Copperplate** | `swash_tuck` | `0.88` – `0.95` | `smooth` | Capital letters (`T`, `F`, `S`, `A`, `L`, `R`) have sweeping flourishes; lowercase letters remain upright/slanted cleanly **under** upper swash overhangs! |
+| **Connected Script / Brush Cursive** | `connected_script` | `0.85` – `0.92` | `smooth` | Entry/exit hairline tails on `a–z` meet cleanly at consistent join height (~30–260 UPM) |
+| **Monospace / Coding / Typewriter** | `monospace` | `1.00` | `balanced` | Fixed uniform advance width across every glyph, zero kerning |
+| **Pixel / Arcade / Bitmap 8-bit** | `separate` | `1.05` | `pixel` | Sharp orthogonal pixel stair-steps (`curve_mode: "pixel"` keeps crisp grid corners without rounding!) |
+
+### B. 60–70% Similarity + 30–40% Original Variation (ANTI-PLAGIARISM)
+**NEVER trace the reference image directly or clone it 1:1.** Instead:
+- **Keep 60–70% DNA**: overall genre (e.g., high-contrast calligraphic serif, chunky groovy display, crisp neo-grotesque), stroke weight contrast, general posture/slant angle, and mood/theme (e.g., Islamic ornament feel, vintage editorial, Nusantara/Javanese heritage, futuristic cyber).
+- **Innovate 30–40% Original Details**: invent distinct terminal shapes (ball terminals vs. tear-drop vs. sharp bevels), alter crossbar curvature (`A`, `H`, `t`, `f`), vary aperture openness (`c`, `e`, `s`), redesign capital swashes (`T`, `S`, `R`, `Q`, `g`, `y`), or adjust x-height ratio so the final typeface is unmistakably an **original creation** inspired by the reference.
+
+### C. Aesthetic Naming Convention
+Choose **1–2 aesthetic vocabulary words** mixing **Indonesian & foreign (Latin/French/Japanese/Nordic/Sanskrit/Arabic-inspired) elegance** that match the font's personality:
+- Examples: `wijaya`, `nirmala`, `senja`, `aksara`, `kaldera`, `lumiere`, `solenne`, `velora`, `kintsugi`, `zafirah`, `nadira`, `mahika`, `seraphis`, `altair`, `kirana`, `palapa`, `sandhya`.
+- Rules:
+  - **File & folder slug (`slug`)**: strictly lowercase ASCII `[a-z0-9_]` without spaces or hyphens (prefer single word like `wijaya`, or `senja_kara`). Example: `wijaya.ttf`, `wijaya_thumbnail_1.png`, `wijaya_thumbnail_bg.png`, uploaded inside folder `<slug>/` -> `wijaya/`.
+  - **Display `font_name`**: Title Case matching the slug, e.g., `"Wijaya"` or `"Senja Kara"`.
+
+---
+
+## 2. Step-by-Step 3-Sheet Non-Photo Blue Grid Generation
+
+Do **NOT** ask AI image generation to draw 76 random letters on a blank white page (letters drift out of alignment, swap order, or clip edges). Always use the structured 3-sheet guide:
+
+```bash
+python3 scripts/make_grid.py --out-dir work/grids
+```
+This creates 3 template PNGs + `work/grids/grid_manifest.json` (`360x360` cells, light blue `#B8DCFF` guides, baseline at ~72% cell height):
+- `grid_sheet_1.png`: Uppercase `A B C D E F G H I J K L M N O P Q R S T U V W X Y Z` (and 4 empty cells)
+- `grid_sheet_2.png`: Lowercase `a b c d e f g h i j k l m n o p q r s t u v w x y z` (and 4 empty cells)
+- `grid_sheet_3.png`: Digits & punctuation `0 1 2 3 4 5 6 7 8 9 . , ! ? - & : ' " / ( )`
+
+### Generating Filled Sheets with Image Generation Tool
+For each of the 3 grid sheets, feed the blank `grid_sheet_N.png` AND the style description + reference inspiration to your image generation / editing tool with strict constraints:
+1. Keep `#FFFFFF` pure background and light-blue `#B8DCFF` box/baseline guides intact (do NOT darken the guide lines).
+2. Render each exact character shown in that box in **pure solid black `#000000` vector-clean silhouettes** (zero gray drop shadows, zero gradients, zero texture noise inside letters).
+3. Sit every flat character cleanly on the blue horizontal **baseline** inside each cell; centered horizontally; generous padding inside the dashed box so ascenders (`b, d, h, k, l, T`) and descenders (`g, j, p, q, y`) never cross into adjacent cells!
+4. Keep **consistent stroke weight, contrast ratio, x-height, and italic slant angle** across Sheet 1 (`A-Z`), Sheet 2 (`a-z`), and Sheet 3 (`0-9 & punctuation`) so lowercase `e, h` harmonize naturally with uppercase `T, A`.
+
+### Mandatory Pre-Trace Visual QA on Generated Grids
+Before running `build_ttf.py`, view every filled grid image (`filled_sheet_1.png`, `filled_sheet_2.png`, `filled_sheet_3.png`):
+- Verify no missing cell, no duplicated letter (`N` twice instead of `M`/`N`), and clear distinction between `O` vs `0`, `I` vs `l` vs `1`.
+- Verify none of the blue guide lines became dark grey/black (blue channel dominance keeps our HSV/RGB ink extractor clean, but dark smudges inside cells become stray vector specks!).
+
+---
+
+## 3. Vector Tracing & Deskewed Optical Contour Kerning (`build_ttf.py`)
+
+Create `work/font_config.json`:
+```json
+{
+  "font_name": "Wijaya",
+  "slug": "wijaya",
+  "manifest_path": "work/grids/grid_manifest.json",
+  "filled_sheets": [
+    "work/filled_sheet_1.png",
+    "work/filled_sheet_2.png",
+    "work/filled_sheet_3.png"
+  ],
+  "out_dir": "output/wijaya",
+  "style": {
+    "connection_mode": "swash_tuck",
+    "slant_angle": "auto",
+    "curve_mode": "smooth",
+    "spacing_tightness": 0.95
+  },
+  "kern_overrides": {}
+}
+```
+Run:
+```bash
+python3 scripts/build_ttf.py work/font_config.json
+```
+
+### How the Optical Kerning Engine Solves the `"T  he"` & `"AV"` Problem
+Unlike naive bounding-box spacing (which measures `T`'s wide rightmost swash tip against `h`'s leftmost x-coord and pushes `"he"` miles away -> `"T   he"`):
+1. **Baseline Alignment & Slant Deskew**: Estimates true stroke slant angle across stems, then transforms `(x, y)` contour scanlines along the slant slope `x - y * tan(theta)` so italicized/calligraphic glyphs are compared accurately without false collision boxes!
+2. **Core Optical Zone (`y = 20 .. 0.90 * xHeight`)**: Calculates horizontal distance between the right contour of Glyph 1 and left contour of Glyph 2 **purely inside the main body zone** — ignoring `T`'s upper swash roof! That naturally tucks `"h"` and `"e"` cleanly underneath `T`'s flourish!
+3. **Full-Height Collision Guard**: Scans `0 .. Ascender` across vertical neighborhoods (`+/- 3` scanline bands) to guarantee tall stems/ascenders (`T` crossbar vs `h` stem) maintain a crisp minimum optical clearance (`hard_min_gap`) and NEVER crash into each other!
+4. **Post-Render Micro-Tuning (`kern_overrides`)**: Any subtle visual adjustment (`"Th": -24`, `"AV": 15`, `"To": -18`, etc.) adds directly on top of the optical baseline in `< 0.5s` per rebuild.
+
+---
+
+## 4. Specimen Rendering & Visual Kerning QA Loop (`render_specimen.py`)
+
+### Step 4A: Generate Pure Specimen + Themed Background Showcase
+1. Optional (Recommended!): Generate a rich atmospheric background image `work/theme_bg.png` (`1920x1080`, 16:9 landscape, **NO text inside it**, moody dark or clean light center area for maximum readability) matching the font's theme/style:
+   - Islamic font -> intricate dark emerald/navy & subtle gold arabesque arch frame with clean center canvas (`--theme-mode dark`)
+   - Nusantara / Heritage -> warm deep batik indigo/woodgrain or ivory parchment (`--theme-mode dark` or `light`)
+   - Serif Editorial -> textured minimalist linen / gallery studio lighting (`--theme-mode light`)
+   - Futuristic / Display -> dark obsidian architectural grid with subtle rim light (`--theme-mode dark`)
+2. Run:
+```bash
+python3 scripts/render_specimen.py output/wijaya/wijaya.ttf \
+  --font-name "Wijaya" \
+  --out-dir output/wijaya \
+  --bg-image work/theme_bg.png \
+  --hero-word "The Wijaya" \
+  --subtitle "Handcrafted Nusantara Display Serif" \
+  --theme-mode dark
+```
+This outputs TWO exact files:
+- `output/wijaya/wijaya_thumbnail_1.png`: Clean black-on-white typography & kerning test sheet (`The Quick Brown Fox`, `AVATAR Wave To Yo`, `Hamburgefontsiv`, `MINIMUM`, full `A-Z a-z 0-9 !?&`) rendered with **real HarfBuzz `kern` GPOS shaping**.
+- `output/wijaya/wijaya_thumbnail_bg.png`: High-contrast themed showcase card (`wijaya` hero typography + sample words + clean frame) ready to preview!
+
+### Step 4B: Mandatory Visual Inspection & Micro-Tuning Loop (Max 2 Iterations)
+Open **BOTH** `wijaya_thumbnail_1.png` and `wijaya_thumbnail_bg.png` using your image viewer tool:
+- Check kerning visually on `"The"`, `"Quick"`, `"AVATAR"`, `"Wave"`, `"To"`, `"Yo"`, and the hero title:
+  - Is `T` + `h` too far apart (`T   he`)? Add `"Th": -25` (or `-40`) to `kern_overrides`.
+  - Is `A` + `V` or `T` + `o` colliding or cramped? Add `"AV": 20` or `"To": -15` etc.
+  - Are holes inside `o, e, a, A, B, P, R` clean black-on-white without filled-in blobs?
+  - In `wijaya_thumbnail_bg.png`, is the font super crisp and **high-contrast** against the background? (If dark text on dark bg or faint contrast, flip `--theme-mode dark|light` and re-run `render_specimen.py`).
+- If you edit `kern_overrides`, re-run `build_ttf.py` + `render_specimen.py` and verify the updated PNGs before uploading.
+
+---
+
+## 5. Google Drive `TTF Maker` Workflow (WIB UTC+7 & FIFO)
+
+When executing the automated Drive workflow inside `TTF Maker`:
+1. **Locate Folders inside `TTF Maker`**:
+   - `Referensi Font`
+   - `Hasil Font`
+   - `Sudah Dieksekusi`
+2. **FIFO Queue Selection**:
+   - List image files inside `Referensi Font` sorted strictly by `createdTime ASC` (oldest file first = FIFO). Ignore non-image files.
+   - If empty, stop politely and inform the user that `Referensi Font` has no queued images.
+3. **Compute Today's Date Folder in WIB (`UTC+7`)**:
+   - Format: **`<Hari>, DD-MM-YYYY`** (Indonesian weekday + comma + space + numeric zero-padded date).
+   - Indonesian weekdays:
+     - Monday = `Senin`, Tuesday = `Selasa`, Wednesday = `Rabu`, Thursday = `Kamis`, Friday = `Jumat`, Saturday = `Sabtu`, Sunday = `Minggu`.
+   - Example: `Selasa, 09-12-2026`.
+4. **Check / Create Target Date Folder in `Hasil Font`**:
+   - Search inside `Hasil Font` for an existing folder matching `<Hari>, DD-MM-YYYY`.
+   - **Reuse** it if it already exists; **create** it only if it does not exist.
+5. **Create Font Subfolder & Upload 3 Files**:
+   - Inside `<Hari>, DD-MM-YYYY`, create folder `<slug>` (e.g., `wijaya`) and upload:
+     1. `<slug>.ttf`
+     2. `<slug>_thumbnail_1.png`
+     3. `<slug>_thumbnail_bg.png`
+6. **Archive Processed Reference**:
+   - Move ONLY the 1 processed reference image from `Referensi Font` into `Sudah Dieksekusi`.
+7. **Deliver to User**:
+   - Send `<slug>_thumbnail_1.png`, `<slug>_thumbnail_bg.png`, and `<slug>.ttf` directly in the response along with a concise summary (font name, style twist 60-70% vs 30-40%, Drive folder path, and archived reference filename).
