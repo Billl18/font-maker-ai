@@ -227,7 +227,48 @@ def min_collision_clearance(
     return min_gap
 
 
-def build_font(config_path: Path) -> Path:
+def check_cell_edge_clipping(ink_mask: np.ndarray, pad: int = 3) -> list[str]:
+    """Detect glyph ink touching or sliced against top, bottom, left, or right cell boundaries."""
+    h, w = ink_mask.shape
+    sides: list[str] = []
+    if h <= pad * 2 or w <= pad * 2:
+        return sides
+    if np.any(ink_mask[:pad, :]):
+        sides.append("TOP")
+    if np.any(ink_mask[-pad:, :]):
+        sides.append("BOTTOM")
+    if np.any(ink_mask[:, :pad]):
+        sides.append("LEFT")
+    if np.any(ink_mask[:, -pad:]):
+        sides.append("RIGHT")
+    return sides
+
+
+def save_clip_audit_sheet(flagged: list[tuple[str, np.ndarray, list[str]]], out_path: Path) -> None:
+    """Save visual QA sheet highlighting every glyph whose outline clipped a cell boundary."""
+    if not flagged:
+        return
+    cols = min(6, len(flagged))
+    rows = (len(flagged) + cols - 1) // cols
+    tw, th = 220, 260
+    sheet = Image.new("RGB", (cols * tw + 24, rows * th + 24), (250, 245, 245))
+    draw = ImageDraw.Draw(sheet)
+    for idx, (ch, mask, sides) in enumerate(flagged):
+        r, c = divmod(idx, cols)
+        ox, oy = 12 + c * tw, 12 + r * th
+        # Render glyph mask inside padded box
+        mh, mw = mask.shape
+        rgb = np.full((mh, mw, 3), 255, dtype=np.uint8)
+        rgb[mask] = (15, 23, 42)
+        pil_m = Image.fromarray(rgb).resize((180, 210), Image.Resampling.NEAREST)
+        sheet.paste(pil_m, (ox + 20, oy + 10))
+        draw.rectangle([ox + 19, oy + 9, ox + 200, oy + 220], outline=(220, 38, 38), width=3)
+        draw.text((ox + 20, oy + 226), f"'{ch}' CLIP: {','.join(sides)}", fill=(185, 28, 28))
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out_path, "PNG")
+
+
+def build_font(config_path: Path, allow_clipped: bool = False) -> Path:
     cfg = json.loads(config_path.read_text(encoding="utf-8-sig"))
     font_name = cfg.get("font_name", "CustomFont").strip()
     slug = cfg.get("slug") or font_name.lower().replace(" ", "_")
@@ -252,6 +293,7 @@ def build_font(config_path: Path) -> Path:
 
     # Load character masks either from grid manifest/sheets or explicit char->image map
     char_cells: list[tuple[str, np.ndarray, float]] = []  # (char, mask, baseline_px_in_cell)
+    clipped_items: list[tuple[str, np.ndarray, list[str]]] = []
     manifest_path = cfg.get("manifest") or cfg.get("manifest_path")
     filled_sheets = cfg.get("filled_sheets") or cfg.get("rendered_sheets")
     if manifest_path:
@@ -262,25 +304,49 @@ def build_font(config_path: Path) -> Path:
                 img_path = Path(filled_sheets[idx])
             else:
                 img_path = Path(sh.get("rendered_image") or sh["file"])
-            arr = np.array(Image.open(img_path).convert("RGB"))
+            pil_img = Image.open(img_path).convert("RGB")
+            exp_w = sh.get("expected_w")
+            exp_h = sh.get("expected_h")
+            if exp_w and exp_h and pil_img.size != (exp_w, exp_h):
+                pil_img = pil_img.resize((int(exp_w), int(exp_h)), Image.Resampling.LANCZOS)
+            arr = np.array(pil_img)
             for cell in sh["cells"]:
                 crop = arr[cell["y0"]:cell["y1"], cell["x0"]:cell["x1"]]
                 mask = extract_ink_mask(crop)
-                # Clear 4px border to avoid outer grid edge artifacts
-                mask[:4, :] = False; mask[-4:, :] = False
-                mask[:, :4] = False; mask[:, -4:] = False
+                # Strip only outer 2px where the blue frame sits, then inspect 3px inner edge for clipped ink
+                mask[:2, :] = False; mask[-2:, :] = False
+                mask[:, :2] = False; mask[:, -2:] = False
+                clip_sides = check_cell_edge_clipping(mask, pad=4)
+                if clip_sides:
+                    clipped_items.append((cell["char"], mask.copy(), clip_sides))
                 base_px = rel_base * crop.shape[0]
                 if np.any(mask):
                     char_cells.append((cell["char"], mask, base_px))
     elif "glyph_images" in cfg:
-        rel_base = float(cfg.get("baseline_rel", 0.76))
+        rel_base = float(cfg.get("baseline_rel", 0.65))
         for ch, img_file in cfg["glyph_images"].items():
             arr = np.array(Image.open(img_file).convert("RGB"))
             mask = extract_ink_mask(arr)
+            clip_sides = check_cell_edge_clipping(mask, pad=2)
+            if clip_sides:
+                clipped_items.append((ch, mask.copy(), clip_sides))
             if np.any(mask):
                 char_cells.append((ch, mask, rel_base * arr.shape[0]))
     else:
         raise ValueError("Config must specify either 'manifest' or 'glyph_images'.")
+
+    if clipped_items:
+        audit_path = out_ttf.parent / f"{slug}_clip_audit.png"
+        save_clip_audit_sheet(clipped_items, audit_path)
+        summary = "; ".join(f"'{ch}' ({','.join(sides)})" for ch, _, sides in clipped_items)
+        msg = (
+            f"[CLIP-ERROR] {len(clipped_items)} glyph(s) touched/clipped cell border: {summary}. "
+            f"Audit sheet saved to: {audit_path}. "
+            f"Fix glyph scale/padding inside grid boxes (top/bottom/left/right) before building TTF!"
+        )
+        if not allow_clipped:
+            raise RuntimeError(msg)
+        print(f"[warn] {msg}")
 
     if not char_cells:
         raise RuntimeError("No glyph ink found in any input images.")
@@ -319,10 +385,12 @@ def build_font(config_path: Path) -> Path:
     glyphs["space"] = TTGlyphPen(None).glyph()
     metrics["space"] = (int(280 * tightness_factor), 0)
 
-    y_samples = np.arange(-260.0, 860.0, 4.0)
+    y_samples = np.arange(-480.0, 1020.0, 4.0)
     envelopes: dict[str, tuple[np.ndarray, np.ndarray]] = {}
     char_by_gname: dict[str, str] = {}
     gname_by_char: dict[str, str] = {}
+    global_y_min = float(DESCENDER)
+    global_y_max = float(ASCENDER)
 
     mono_advance = int(round(max(580, 620 * tightness_factor)))
 
@@ -335,6 +403,8 @@ def build_font(config_path: Path) -> Path:
             continue
 
         x_min, y_min, x_max, y_max = bounds
+        global_y_min = min(global_y_min, float(y_min))
+        global_y_max = max(global_y_max, float(y_max))
         raw_w = x_max - x_min
 
         if connection_mode == "monospace":
@@ -413,13 +483,17 @@ def build_font(config_path: Path) -> Path:
             base_k = kern_pairs.get((lg, rg), 0)
             kern_pairs[(lg, rg)] = int(base_k + int(adj))
 
+    # Compute true vertical bounds across all glyphs so renderers never shear tall swashes or deep descenders
+    actual_asc = max(ASCENDER, int(math.ceil(global_y_max + 40)))
+    actual_desc = min(DESCENDER, int(math.floor(global_y_min - 40)))
+
     # Build TTF with FontBuilder
     fb = FontBuilder(UPM, isTTF=True)
     fb.setupGlyphOrder(glyph_order)
     fb.setupCharacterMap(cmap)
     fb.setupGlyf(glyphs)
     fb.setupHorizontalMetrics(metrics)
-    fb.setupHorizontalHeader(ascent=ASCENDER, descent=DESCENDER)
+    fb.setupHorizontalHeader(ascent=actual_asc, descent=actual_desc)
     fb.setupNameTable({
         "familyName": font_name,
         "styleName": "Regular",
@@ -429,11 +503,11 @@ def build_font(config_path: Path) -> Path:
         "version": "Version 1.0",
     })
     fb.setupOS2(
-        sTypoAscender=ASCENDER,
-        sTypoDescender=DESCENDER,
+        sTypoAscender=actual_asc,
+        sTypoDescender=actual_desc,
         sTypoLineGap=0,
-        usWinAscent=ASCENDER + 100,
-        usWinDescent=abs(DESCENDER) + 50,
+        usWinAscent=actual_asc + 60,
+        usWinDescent=abs(actual_desc) + 60,
         sxHeight=X_HEIGHT,
         sCapHeight=CAP_HEIGHT,
     )
@@ -455,8 +529,9 @@ def build_font(config_path: Path) -> Path:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build universal .ttf font with Deskewed Optical Kerning.")
     parser.add_argument("config", help="Path to JSON build configuration.")
+    parser.add_argument("--allow-clipped", action="store_true", help="Proceed even if border-clipping QA flags glyphs (NOT recommended).")
     args = parser.parse_args()
-    build_font(Path(args.config))
+    build_font(Path(args.config), allow_clipped=args.allow_clipped)
     return 0
 
 

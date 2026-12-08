@@ -51,22 +51,28 @@ Do **NOT** ask AI image generation to draw 76 random letters on a blank white pa
 ```bash
 python3 scripts/make_grid.py --out-dir work/grids
 ```
-This creates 3 template PNGs + `work/grids/grid_manifest.json` (`360x360` cells, light blue `#B8DCFF` guides, baseline at ~72% cell height):
-- `grid_sheet_1.png`: Uppercase `A B C D E F G H I J K L M N O P Q R S T U V W X Y Z` (and 4 empty cells)
-- `grid_sheet_2.png`: Lowercase `a b c d e f g h i j k l m n o p q r s t u v w x y z` (and 4 empty cells)
-- `grid_sheet_3.png`: Digits & punctuation `0 1 2 3 4 5 6 7 8 9 . , ! ? - & : ' " / ( )`
+This creates 3 template PNGs + `work/grids/grid_manifest.json` (`360x420` tall cells with light-blue guides, generous headroom, `baseline_y=0.65`, `descender_y=0.86`, and labels placed safely in the outer top gutter):
+- `sheet_1_upper.png`: Uppercase `A B C D E F G H I J K L M N O P Q R S T U V W X Y Z` (and 2 empty cells)
+- `sheet_2_lower.png`: Lowercase `a b c d e f g h i j k l m n o p q r s t u v w x y z` (and 2 empty cells)
+- `sheet_3_num_sym.png`: Digits & punctuation `0 1 2 3 4 5 6 7 8 9 . , ! ? - & : ' " / ( )`
 
 ### Generating Filled Sheets with Image Generation Tool
-For each of the 3 grid sheets, feed the blank `grid_sheet_N.png` AND the style description + reference inspiration to your image generation / editing tool with strict constraints:
-1. Keep `#FFFFFF` pure background and light-blue `#B8DCFF` box/baseline guides intact (do NOT darken the guide lines).
+For each of the 3 grid sheets, feed the blank `sheet_1_upper.png` / `sheet_2_lower.png` / `sheet_3_num_sym.png` AND the style description + reference inspiration to your image generation / editing tool with strict constraints:
+1. Keep `#FFFFFF` pure background and light-blue box/baseline guides intact (do NOT darken the guide lines).
 2. Render each exact character shown in that box in **pure solid black `#000000` vector-clean silhouettes** (zero gray drop shadows, zero gradients, zero texture noise inside letters).
-3. Sit every flat character cleanly on the blue horizontal **baseline** inside each cell; centered horizontally; generous padding inside the dashed box so ascenders (`b, d, h, k, l, T`) and descenders (`g, j, p, q, y`) never cross into adjacent cells!
+3. **CRITICAL 4-SIDED SAFE ZONE (TOP, BOTTOM, LEFT, RIGHT)**: Draw glyphs slightly smaller inside each cell (~70–78% of box width/height) centered on the blue **baseline**, leaving at least **12–20 px of clean white margin inside all 4 sides** of every blue frame.
+   - **Descenders (`f, g, j, p, q, y, z`)**: loops/tails must finish cleanly above/on the bottom `descender_y` dashed line — NEVER touching or sliced flat by the bottom box border!
+   - **Ascenders & Capitals (`T, S, Q, A, W, M, b, d, h, k, l`)**: flourishes, swashes, and widest serifs/crossbars must NEVER touch top, left, or right box borders!
 4. Keep **consistent stroke weight, contrast ratio, x-height, and italic slant angle** across Sheet 1 (`A-Z`), Sheet 2 (`a-z`), and Sheet 3 (`0-9 & punctuation`) so lowercase `e, h` harmonize naturally with uppercase `T, A`.
 
-### Mandatory Pre-Trace Visual QA on Generated Grids
-Before running `build_ttf.py`, view every filled grid image (`filled_sheet_1.png`, `filled_sheet_2.png`, `filled_sheet_3.png`):
-- Verify no missing cell, no duplicated letter (`N` twice instead of `M`/`N`), and clear distinction between `O` vs `0`, `I` vs `l` vs `1`.
-- Verify none of the blue guide lines became dark grey/black (blue channel dominance keeps our HSV/RGB ink extractor clean, but dark smudges inside cells become stray vector specks!).
+### Mandatory Pre-Trace Visual QA on Generated Grids (4-Side Clip Audit)
+Before running `build_ttf.py`, visually inspect EVERY filled grid image (`filled_sheet_1.png`, `filled_sheet_2.png`, `filled_sheet_3.png`) carefully:
+1. **Verify NO edge clipping on all 4 sides (`TOP`, `BOTTOM`, `LEFT`, `RIGHT`)**: zoom in mentally on `f, g, j, p, q, y`, capital `A, J, M, Q, S, T, W`, and digits `0-9`. If ANY stroke touches a border or ends in a **flat horizontal/vertical slice** where the frame cuts it off, **DO NOT trace it** — regenerate that sheet cleanly (instructing slightly smaller glyph scale inside boxes) OR cleanly fix the grid padding first!
+2. Verify no missing cell, no duplicated letter (`N` twice instead of `M`/`N`), and clear distinction between `O` vs `0`, `I` vs `l` vs `1`.
+3. Verify none of the blue guide lines became dark grey/black.
+
+> [!IMPORTANT]
+> `build_ttf.py` enforces an automatic **4-side border-clipping gate** on every cell before writing `.ttf`. If it raises `[CLIP-ERROR]` and outputs `output/<slug>/<slug>_clip_audit.png`, **NEVER pass `--allow-clipped` to bypass it!** Inspect `_clip_audit.png`, fix/regenerate the offending sheet with proper inner margins, and re-run cleanly.
 
 ---
 
@@ -130,7 +136,11 @@ This outputs TWO exact files:
 - `output/wijaya/wijaya_thumbnail_bg.png`: High-contrast themed showcase card (`wijaya` hero typography + sample words + clean frame) ready to preview!
 
 ### Step 4B: Mandatory Visual Inspection & Micro-Tuning Loop (Max 2 Iterations)
-Open **BOTH** `wijaya_thumbnail_1.png` and `wijaya_thumbnail_bg.png` using your image viewer tool:
+Open **BOTH** `wijaya_thumbnail_1.png` and `wijaya_thumbnail_bg.png` using your image viewer tool and verify EVERY item below before uploading:
+- **Zero Cropped / Flat-Cut Glyphs Check (TOP, BOTTOM, LEFT, RIGHT)**:
+  - Inspect full glyph showcase (`A-Z a-z 0-9 !?&`) in `wijaya_thumbnail_1.png`: make sure descender loops/tails (`f, g, j, p, q, y, z`) are **completely rounded/pointed and intact — NEVER cut flat horizontally at the bottom**!
+  - Make sure tall caps/ascenders (`A-Z, b, d, h, k, l`) are NOT clipped flat at the top, and wide swashes (`T, S, Q, W, f, y`) are NOT sliced off on left or right!
+  - If ANY character looks clipped flat at bottom/top/left/right even after passing `build_ttf.py`, return to the grid image, scale/re-generate that sheet cleanly with wider cell padding, rebuild `.ttf`, and re-render before uploading!
 - Check kerning visually on `"The"`, `"Quick"`, `"AVATAR"`, `"Wave"`, `"To"`, `"Yo"`, and the hero title:
   - Is `T` + `h` too far apart (`T   he`)? Add `"Th": -25` (or `-40`) to `kern_overrides`.
   - Is `A` + `V` or `T` + `o` colliding or cramped? Add `"AV": 20` or `"To": -15` etc.
