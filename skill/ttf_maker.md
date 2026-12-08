@@ -122,21 +122,21 @@ Unlike naive bounding-box spacing (which measures `T`'s wide rightmost swash tip
 
 ## 4. Specimen Rendering & Visual Kerning QA Loop (`render_specimen.py`)
 
-### Step 4A: Generate Pure Specimen + Themed Background Showcase
-1. Optional (Recommended!): Generate a rich atmospheric background image `work/theme_bg.png` (`1920x1080`, 16:9 landscape, **NO text inside it**, moody dark or clean light center area for maximum readability) matching the font's theme/style:
-   - Islamic font -> intricate dark emerald/navy & subtle gold arabesque arch frame with clean center canvas (`--theme-mode dark`)
-   - Nusantara / Heritage -> warm deep batik indigo/woodgrain or ivory parchment (`--theme-mode dark` or `light`)
-   - Serif Editorial -> textured minimalist linen / gallery studio lighting (`--theme-mode light`)
-   - Futuristic / Display -> dark obsidian architectural grid with subtle rim light (`--theme-mode dark`)
-2. Run:
+### Step 4A: Generate Pure Specimen + Light-First Quote Showcase
+1. Generate an atmospheric, well-lit background image `work/theme_bg.png` (`1920x1080`, 16:9 landscape, **NO text inside it**, clean open center canvas for strong text contrast) matching the font's personality:
+   - **DEFAULT & PREFERRED: Light / Bright Theme (`--theme-mode light`)** -> warm cream paper, bright ivory linen, sunlit studio botanical, soft morning marble, golden bright parchment, clean pastel plaster with subtle corner accents (`fg_main` crisp dark ink `#18181B`).
+   - **Optional Rich Dark Theme (`--theme-mode dark`)**: ONLY when the theme specifically demands dark mood, and **NEVER near-black, dim, or gloomy charcoal** (avoid `#0F141B`-style blackouts!). Keep rich medium-deep luminosity (e.g., vibrant deep emerald, warm sapphire slate, rich burgundy, forest teal) so textures and ornaments stay clearly visible!
+2. **NO `"Handcrafted..."` / `"Crafted..."` / Generic Font-Style Taglines!**
+   - Set `--subtitle` strictly to a **short, memorable aesthetic quote** (4–8 words matching the font's soul, e.g., `"Quiet moments shape the soul"`, `"Begin softly, shine deeply"`, `"Light always finds a way home"`, `"Bloom where you are planted"`).
+3. Run:
 ```bash
 python3 scripts/render_specimen.py output/wijaya/wijaya.ttf \
   --font-name "Wijaya" \
   --out-dir output/wijaya \
   --bg-image work/theme_bg.png \
   --hero-word "The Wijaya" \
-  --subtitle "Handcrafted Nusantara Display Serif" \
-  --theme-mode dark
+  --subtitle "Every dawn writes a new story" \
+  --theme-mode light
 ```
 This outputs TWO exact files:
 - `output/wijaya/wijaya_thumbnail_1.png`: Clean black-on-white typography & kerning test sheet (`The Quick Brown Fox`, `AVATAR Wave To Yo`, `Hamburgefontsiv`, `MINIMUM`, full `A-Z a-z 0-9 !?&`) rendered with **real HarfBuzz `kern` GPOS shaping**.

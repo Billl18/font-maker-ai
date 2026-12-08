@@ -109,7 +109,7 @@ def render_showcase_bg(
     bg_image: Path | None = None,
     hero_word: str | None = None,
     subtitle: str | None = None,
-    theme_mode: str = "dark",
+    theme_mode: str = "light",
 ) -> None:
     w, h = 1600, 1000
     if bg_image and bg_image.is_file():
@@ -122,20 +122,20 @@ def render_showcase_bg(
         left = (nw - w) // 2
         top = (nh - h) // 2
         img = bg.crop((left, top, left + w, top + h)).convert("RGBA")
-        # Contrast scrim so hero font is 100% readable
-        scrim_alpha = 140 if theme_mode == "dark" else 160
-        scrim_col = (10, 15, 28, scrim_alpha) if theme_mode == "dark" else (248, 250, 252, scrim_alpha)
+        # Gentle readability scrim without burying background art/ornaments
+        scrim_alpha = 48 if theme_mode == "dark" else 56
+        scrim_col = (24, 34, 52, scrim_alpha) if theme_mode == "dark" else (252, 250, 246, scrim_alpha)
         img = Image.alpha_composite(img, Image.new("RGBA", (w, h), scrim_col)).convert("RGB")
     else:
-        # Procedural clean gradient fallback
-        img = Image.new("RGB", (w, h), (18, 24, 38) if theme_mode == "dark" else (245, 241, 232))
+        # Procedural clean gradient fallback (warm daylight parchment vs balanced rich slate)
+        img = Image.new("RGB", (w, h), (38, 52, 74) if theme_mode == "dark" else (248, 244, 236))
         d0 = ImageDraw.Draw(img)
         for y in range(h):
             t = y / (h - 1)
             if theme_mode == "dark":
-                c = (int(15 + 22 * t), int(23 + 20 * t), int(42 + 30 * t))
+                c = (int(36 + 18 * t), int(50 + 22 * t), int(72 + 26 * t))
             else:
-                c = (int(248 - 14 * t), int(244 - 16 * t), int(236 - 18 * t))
+                c = (int(251 - 12 * t), int(247 - 14 * t), int(240 - 16 * t))
             d0.line([(0, y), (w, y)], fill=c)
 
     draw = ImageDraw.Draw(img)
@@ -144,23 +144,27 @@ def render_showcase_bg(
     upem = face.upem
     hb_font = hb.Font(face)
 
-    fg_main = (248, 250, 252) if theme_mode == "dark" else (15, 23, 42)
-    fg_sub = (203, 213, 225) if theme_mode == "dark" else (71, 85, 105)
+    fg_main = (248, 250, 252) if theme_mode == "dark" else (24, 24, 27)
+    fg_sub = (218, 226, 236) if theme_mode == "dark" else (63, 63, 70)
     hero_txt = hero_word or font_name
-    sub_txt = subtitle or "The Quick Brown Fox  •  Display Typeface"
+    sub_txt = subtitle or "Let every quiet moment bloom with grace"
 
     hero_px = 230
     pil_hero = ImageFont.truetype(str(ttf_path), size=hero_px)
     shaped_w = measure_shaped_width(shape_text(hb_font, hero_txt, hero_px, upem))
     if shaped_w > w * 0.84:
-        hero_px = int(hero_px * (w * 0.84) / shaped_w)
+        hero_px = max(48, int(hero_px * (w * 0.84) / shaped_w))
         pil_hero = ImageFont.truetype(str(ttf_path), size=hero_px)
 
-    draw_shaped_text(draw, pil_hero, hb_font, upem, hero_txt, w / 2, h * 0.52, hero_px, fg_main, align="center")
+    draw_shaped_text(draw, pil_hero, hb_font, upem, hero_txt, w / 2, h * 0.51, hero_px, fg_main, align="center")
 
     sub_px = 68
     pil_sub = ImageFont.truetype(str(ttf_path), size=sub_px)
-    draw_shaped_text(draw, pil_sub, hb_font, upem, sub_txt, w / 2, h * 0.68, sub_px, fg_sub, align="center")
+    sub_w = measure_shaped_width(shape_text(hb_font, sub_txt, sub_px, upem))
+    if sub_w > w * 0.84:
+        sub_px = max(28, int(sub_px * (w * 0.84) / sub_w))
+        pil_sub = ImageFont.truetype(str(ttf_path), size=sub_px)
+    draw_shaped_text(draw, pil_sub, hb_font, upem, sub_txt, w / 2, h * 0.67, sub_px, fg_sub, align="center")
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     img.save(out_path, "PNG")
@@ -174,8 +178,8 @@ def main() -> int:
     parser.add_argument("--out-dir", default="output", help="Output directory.")
     parser.add_argument("--bg-image", default=None, help="Optional themed background image path.")
     parser.add_argument("--hero-word", default=None, help="Optional hero showcase text.")
-    parser.add_argument("--subtitle", default=None, help="Optional subtitle line.")
-    parser.add_argument("--theme-mode", choices=["dark", "light"], default="dark")
+    parser.add_argument("--subtitle", default=None, help="Short aesthetic quote line (no 'Handcrafted/Typeface' taglines).")
+    parser.add_argument("--theme-mode", choices=["dark", "light"], default="light")
     args = parser.parse_args()
 
     ttf_path = Path(args.ttf)

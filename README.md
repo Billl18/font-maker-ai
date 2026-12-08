@@ -20,7 +20,7 @@ bash scripts/setup.sh
 python3 scripts/make_grid.py --out-dir work/grids
 # Generate filled_sheet_1.png, filled_sheet_2.png, filled_sheet_3.png
 python3 scripts/build_ttf.py work/font_config.json
-python3 scripts/render_specimen.py output/wijaya/wijaya.ttf --font-name "Wijaya" --out-dir output/wijaya --theme-mode dark
+python3 scripts/render_specimen.py output/wijaya/wijaya.ttf --font-name "Wijaya" --out-dir output/wijaya --subtitle "Every dawn writes a new story" --theme-mode light
 ```
 
 See [`skill/ttf_maker.md`](skill/ttf_maker.md) for full autonomous workflow instructions (`TTF Maker` Google Drive FIFO + WIB `Hasil Font/<Hari>, DD-MM-YYYY/<slug>/` + `Sudah Dieksekusi`).
