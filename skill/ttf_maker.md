@@ -160,13 +160,15 @@ Open **BOTH** `wijaya_thumbnail_1.png` and `wijaya_thumbnail_bg.png` using your 
 ## 5. Google Drive `TTF Maker` Workflow (WIB UTC+7 & FIFO)
 
 When executing the automated Drive workflow inside `TTF Maker`:
-1. **Locate Folders inside `TTF Maker`**:
-   - `Referensi Font`
-   - `Hasil Font`
-   - `Sudah Dieksekusi`
+1. **Ensure Root & Core Subfolders (Auto-Create If Missing, Never Duplicate)**:
+   - Look for folder **`TTF Maker`** in Google Drive: **reuse** if it already exists, **create** it if missing (never create a duplicate).
+   - Inside **`TTF Maker`**, check for each of these 3 subfolders and **create ONLY the missing ones** (do not recreate existing folders):
+     - `Referensi Font`
+     - `Hasil Font`
+     - `Sudah Dieksekusi`
 2. **FIFO Queue Selection**:
    - List image files inside `Referensi Font` sorted strictly by `createdTime ASC` (oldest file first = FIFO). Ignore non-image files.
-   - If empty, stop politely and inform the user that `Referensi Font` has no queued images.
+   - If empty, stop politely and inform the user that `TTF Maker / Referensi Font` is ready (mentioning any folders auto-created) and currently has no queued images.
 3. **Compute Today's Date Folder in WIB (`UTC+7`)**:
    - Format: **`<Hari>, DD-MM-YYYY`** (Indonesian weekday + comma + space + numeric zero-padded date).
    - Indonesian weekdays:
