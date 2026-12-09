@@ -177,12 +177,14 @@ When executing the automated Drive workflow inside `TTF Maker`:
 4. **Check / Create Target Date Folder in `Hasil Font`**:
    - Search inside `Hasil Font` for an existing folder matching `<Hari>, DD-MM-YYYY`.
    - **Reuse** it if it already exists; **create** it only if it does not exist.
-5. **Create Font Subfolder & Upload 3 Files**:
-   - Inside `<Hari>, DD-MM-YYYY`, create folder `<slug>` (e.g., `wijaya`) and upload:
-     1. `<slug>.ttf`
-     2. `<slug>_thumbnail_1.png`
-     3. `<slug>_thumbnail_bg.png`
-6. **Archive Processed Reference**:
+5. **Create `<slug>.zip` (`File Asli/` + `Thumbnail/`) & Upload to WIB Date Folder**:
+   - Package `output/<slug>` via **1 single static command**:
+     ```bash
+     python3 scripts/pack_output.py output/<slug>
+     ```
+     This creates `output/<slug>.zip` containing `File Asli/<slug>.ttf` and `Thumbnail/<slug>_thumbnail_1.png`, `<slug>_thumbnail_bg.png` **directly at the zip root** (NO extra wrapper folder when unzipped!).
+   - Inside `TTF Maker / Hasil Font`, check current **WIB (`UTC+7`)** date folder named **`<Hari>, DD-MM-YYYY`** (e.g., `Rabu, 09-12-2026`). Reuse if present, create if missing.
+   - Upload **`<slug>.zip`** directly into `TTF Maker / Hasil Font / <Hari>, DD-MM-YYYY/`.
+6. **Archive Processed Reference & Deliver `.zip`**:
    - Move ONLY the 1 processed reference image from `Referensi Font` into `Sudah Dieksekusi`.
-7. **Deliver to User**:
-   - Send `<slug>_thumbnail_1.png`, `<slug>_thumbnail_bg.png`, and `<slug>.ttf` directly in the response along with a concise summary (font name, style twist 60-70% vs 30-40%, Drive folder path, and archived reference filename).
+   - Send **`<slug>.zip`** directly in chat (plus inline preview & concise summary of 70/30 style variation, `[ok] Grid QA passed`, and Drive path).
