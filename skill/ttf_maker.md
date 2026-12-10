@@ -194,7 +194,7 @@ When executing the automated Drive workflow inside `TTF Maker`:
      ```
      Creates `output/<slug>.zip` containing `File Asli/<slug>.ttf` (1 file) and `Thumbnail/` (`<slug>_thumbnail_1.png`, `<slug>_thumbnail_bg.png`) directly at zip root without extra wrapper folders.
    - Upload **`<slug>.zip`** into `TTF Maker / Hasil Font / <Hari>, DD-MM-YYYY/`.
-   - **Send `<slug>.zip` directly in chat too!**
+   - **Send `<slug>.zip` directly in chat!** Keep the chat message ultra-brief — **NO long explanation/summary**, simply say **`"Sudah beres."`** (plus `[ok] Grid QA passed` if needed).
    - **Archive in `Sudah Dieksekusi`**:
      - Mode 1 / 2: Move ONLY the processed reference image from `01_Wajib_Mirip` / `02_Referensi_Gaya` into `Sudah Dieksekusi`.
      - Mode 3 (`AUTO MESIN`): Upload a lightweight marker file named **`MESIN_<Kategori>_<slug>.txt`** (e.g., `MESIN_Serif_aurelia.txt`, containing 3 brief lines: category, sub-style/traits, quote) into `Sudah Dieksekusi` so future `AUTO MESIN` runs skip similar concepts within the 15–30 recent window!
