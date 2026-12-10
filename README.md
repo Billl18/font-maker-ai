@@ -23,4 +23,4 @@ python3 scripts/build_ttf.py work/font_config.json
 python3 scripts/render_specimen.py output/wijaya/wijaya.ttf --font-name "Wijaya" --out-dir output/wijaya --subtitle "Every dawn writes a new story" --theme-mode light
 ```
 
-See [`skill/ttf_maker.md`](skill/ttf_maker.md) for full autonomous workflow instructions (`TTF Maker` Google Drive FIFO + WIB `Hasil Font/<Hari>, DD-MM-YYYY/<slug>/` + `Sudah Dieksekusi`).
+See [`skill/ttf_maker.md`](skill/ttf_maker.md) for full autonomous workflow instructions (`TTF Maker` 3-tier priority `01_Wajib_Mirip` -> `02_Referensi_Gaya` -> balanced `AUTO MESIN` checking last 15–30 `MESIN_` records + WIB `Hasil Font/<Hari>, DD-MM-YYYY/<slug>.zip` + chat + `Sudah Dieksekusi`).

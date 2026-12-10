@@ -15,9 +15,14 @@
 
 ---
 
-## 1. Visual Style Analysis & Copyright-Safe 60–70% Variation Rule
+## 1. Visual Style Analysis & 3-Mode Execution Blueprint (`Wajib Mirip` / `Referensi` / `AUTO MESIN`)
 
-Before generating a single glyph, carefully inspect the FIFO reference image from `Referensi Font` and classify it into a concrete font blueprint:
+Determine execution mode from Google Drive `TTF Maker` (details in Section 5):
+- **Mode 1 (`01_Wajib_Mirip`)**: Copy **~85–95%** of the reference letterforms, contrast, posture, terminals, & swashes cleanly into the grid (while still guaranteeing 4-sided 15–24px grid safe margins).
+- **Mode 2 (`02_Referensi_Gaya` or legacy `Referensi Font`)**: Keep **~60–70% style DNA** + design **~30–40% structural changes** in `work/style_blueprint.txt` so the font is original & copyright-safe.
+- **Mode 3 (`AUTO MESIN` — When `01` & `02` are empty)**: Design a **100% original font** following your balanced category selection (`Serif`, `SansSerif`, `Display`, `Handwritten`, `Formal`, `Brush`) that hasn't been repeated across the **last 15–30 `MESIN_` records** in `Sudah Dieksekusi`.
+
+Classify the blueprint into `font_config.json` parameters:
 
 ### A. Typography Classification Matrix (`font_config.json` parameters)
 | Detected Reference Style | `connection_mode` | `spacing_tightness` | `curve_mode` | Visual Design Rule |
@@ -30,10 +35,11 @@ Before generating a single glyph, carefully inspect the FIFO reference image fro
 | **Monospace / Coding / Typewriter** | `monospace` | `1.00` | `balanced` | Fixed uniform advance width across every glyph, zero kerning |
 | **Pixel / Arcade / Bitmap 8-bit** | `separate` | `1.05` | `pixel` | Sharp orthogonal pixel stair-steps (`curve_mode: "pixel"` keeps crisp grid corners without rounding!) |
 
-### B. 70% Similarity + 30% Specific Edits Blueprint (MANDATORY & ANTI-PLAGIARISM)
-**NEVER trace the reference image directly or clone it 1:1.** Before calling any image generation tool, you MUST write an explicit 70/30 design plan (`work/style_blueprint.txt`) stating:
-1. **What 70% DNA to KEEP from the attached reference image**: exact typeface genre, stroke contrast ratio, posture/slant angle, weight feel, and thematic mood.
-2. **What 30% details to EDIT / REDESIGN away from the reference image**: concretely list what you are changing (e.g., convert rounded ball terminals into crisp chiseled spurs, widen counters on `a/e/s`, redesign `T/S/R/Q` swash flourishes, alter crossbar curve on `A/H/f/t`, adjust x-height proportion) so the generated font is genuinely original and copyright-safe.
+### B. Explicit Design Plan (`work/style_blueprint.txt`)
+Before calling any image generation tool, write `work/style_blueprint.txt`:
+- **Mode 1 (`01_Wajib_Mirip`)**: Record stroke proportions, slant, serifs/terminals, and swashes to match **~85–95%** faithfully inside the 4-sided grid margin.
+- **Mode 2 (`02_Referensi_Gaya`)**: Explicitly list **~60–70% DNA kept** AND **~30–40% concrete edits** (e.g., convert rounded ball terminals into crisp chiseled spurs, widen counters on `a/e/s`, redesign `T/S/R/Q` swashes, alter crossbar curve on `A/H/f/t`, adjust x-height proportion) so the generated font is copyright-safe.
+- **Mode 3 (`AUTO MESIN`)**: State the balanced-selected **Category** (`Serif` / `SansSerif` / `Display` / `Handwritten` / `Formal` / `Brush`), weight contrast, posture/slant, terminal geometry, & aesthetic personality distinct from the last 15–30 `MESIN_` fonts.
 
 ### C. Aesthetic Naming Convention
 Choose **1–2 aesthetic vocabulary words** mixing **Indonesian & foreign (Latin/French/Japanese/Nordic/Sanskrit/Arabic-inspired) elegance** that match the font's personality:
@@ -56,10 +62,13 @@ This creates 3 template PNGs + `work/grids/grid_manifest.json` (`360x420` tall c
 - `sheet_2_lower.png`: Lowercase `a b c d e f g h i j k l m n o p q r s t u v w x y z` (and 2 empty cells)
 - `sheet_3_num_sym.png`: Digits & punctuation `0 1 2 3 4 5 6 7 8 9 . , ! ? - & : ' " / ( )`
 
-### Generating Filled Sheets with Image Generation Tool (MANDATORY MULTI-IMAGE INPUTS)
-Always pass actual image attachments to your image generation / editing tool (never text-only guesses!):
-- **Sheet 1 (`sheet_1_upper.png`)**: MUST attach BOTH **(1) blank `work/grids/sheet_1_upper.png`** AND **(2) the original Drive reference image (`ref_image`)**, with a prompt spelling out your concrete **70% similarities to preserve** + **30% structural edits to apply** from `work/style_blueprint.txt`.
-- **Sheet 2 (`sheet_2_lower.png`) & Sheet 3 (`sheet_3_num_sym.png`)**: MUST attach **(1) blank `sheet_2_lower.png` / `sheet_3_num_sym.png`**, **(2) `work/filled_sheet_1.png` (passed QA)**, AND **(3) the original Drive reference image**, instructing the model to match `filled_sheet_1.png`'s exact stroke weight, contrast, slant, and 70/30 edited style across lowercase `a-z`, digits `0-9`, and symbols!
+### Generating Filled Sheets with Image Generation Tool
+- **Mode 1 (`01_Wajib_Mirip`) / Mode 2 (`02_Referensi_Gaya`)**:
+  - **Sheet 1 (`sheet_1_upper.png`)**: Attach BOTH **(1) blank `work/grids/sheet_1_upper.png`** AND **(2) the Drive reference image (`ref_image`)**, with prompt specifying Mode 1 (~85-95% match) or Mode 2 (70% DNA / 30% edits).
+  - **Sheet 2 (`sheet_2_lower.png`) & Sheet 3 (`sheet_3_num_sym.png`)**: Attach **(1) blank template**, **(2) `work/filled_sheet_1.png` (passed QA)**, AND **(3) `ref_image`**.
+- **Mode 3 (`AUTO MESIN` — no reference image)**:
+  - **Sheet 1 (`sheet_1_upper.png`)**: Attach blank `work/grids/sheet_1_upper.png` with rich typographic instructions from `work/style_blueprint.txt` (exact category, contrast, stroke ends, alignment).
+  - **Sheet 2 & Sheet 3**: Attach blank template + **`work/filled_sheet_1.png`** so weight, x-height, slant, and stroke style match cleanly across all 3 sheets!
 
 Strict drawing constraints inside EVERY image-gen prompt:
 1. Keep `#FFFFFF` pure background and light-blue box/baseline guides intact (do NOT darken the guide lines).
@@ -157,34 +166,35 @@ Open **BOTH** `wijaya_thumbnail_1.png` and `wijaya_thumbnail_bg.png` using your 
 
 ---
 
-## 5. Google Drive `TTF Maker` Workflow (WIB UTC+7 & FIFO)
+## 5. Google Drive `TTF Maker` Workflow (3-Mode Priority, Balanced `AUTO MESIN`, & WIB Date)
 
 When executing the automated Drive workflow inside `TTF Maker`:
 1. **Ensure Root & Core Subfolders (Auto-Create If Missing, Never Duplicate)**:
-   - Look for folder **`TTF Maker`** in Google Drive: **reuse** if it already exists, **create** it if missing (never create a duplicate).
-   - Inside **`TTF Maker`**, check for each of these 3 subfolders and **create ONLY the missing ones** (do not recreate existing folders):
-     - `Referensi Font`
-     - `Hasil Font`
-     - `Sudah Dieksekusi`
-2. **FIFO Queue Selection**:
-   - List image files inside `Referensi Font` sorted strictly by `createdTime ASC` (oldest file first = FIFO). Ignore non-image files.
-   - If empty, stop politely and inform the user that `TTF Maker / Referensi Font` is ready (mentioning any folders auto-created) and currently has no queued images.
+   - Look for folder **`TTF Maker`** in Google Drive: **reuse** if it already exists, **create** it if missing (never duplicate).
+   - Inside **`TTF Maker`**, ensure these subfolders exist (create ONLY missing ones):
+     - `01_Wajib_Mirip` *(Priority #1 — faithful glyph recreation ~85–95%)*
+     - `02_Referensi_Gaya` *(Priority #2 — 60–70% DNA + 30–40% original twist)*
+     - `Hasil Font` *(WIB date folders `<Hari>, DD-MM-YYYY`)*
+     - `Sudah Dieksekusi` *(archives processed reference images + `MESIN_` auto-run logs)*
+     *(If legacy folder `Referensi Font` exists and contains images, treat it as part of Priority #2 after `01_Wajib_Mirip`.)*
+2. **Input Branching (`01` -> `02` -> `AUTO MESIN` Always-On)**:
+   - **Check `01_Wajib_Mirip` first**: Sort images `createdTime ASC` (FIFO). If any exist -> pick oldest 1 image (**Mode 1: Wajib Mirip**).
+   - **Else check `02_Referensi_Gaya`** *(and legacy `Referensi Font` if non-empty)*: Sort images `createdTime ASC`. If any exist -> pick oldest 1 image (**Mode 2: Referensi Gaya 70/30**).
+   - **Else (BOTH empty) -> `AUTO MESIN` (Never Stop Empty!)**:
+     1. Query ONLY the **newest 15–30 files starting with `MESIN_`** inside `Sudah Dieksekusi` (`name contains 'MESIN_'`, sorted `createdTime desc`, limit `25` — **NEVER scan the entire Drive folder** so tokens stay ultra low!).
+     2. Read category tags from those `MESIN_*` filenames across 6 font categories (`Serif`, `SansSerif`, `Display`, `Handwritten`, `Formal`, `Brush`), block the 1–2 most recent categories (*anti-streak*), and pick randomly from the **least-used** category + current typography market taste!
+     3. Design an original font concept & aesthetic slug distinct from those last 15–30 `MESIN_` entries.
 3. **Compute Today's Date Folder in WIB (`UTC+7`)**:
-   - Format: **`<Hari>, DD-MM-YYYY`** (Indonesian weekday + comma + space + numeric zero-padded date).
-   - Indonesian weekdays:
-     - Monday = `Senin`, Tuesday = `Selasa`, Wednesday = `Rabu`, Thursday = `Kamis`, Friday = `Jumat`, Saturday = `Sabtu`, Sunday = `Minggu`.
-   - Example: `Selasa, 09-12-2026`.
-4. **Check / Create Target Date Folder in `Hasil Font`**:
-   - Search inside `Hasil Font` for an existing folder matching `<Hari>, DD-MM-YYYY`.
-   - **Reuse** it if it already exists; **create** it only if it does not exist.
-5. **Create `<slug>.zip` (`File Asli/` + `Thumbnail/`) & Upload to WIB Date Folder**:
+   - Format: **`<Hari>, DD-MM-YYYY`** (`Senin`, `Selasa`, `Rabu`, `Kamis`, `Jumat`, `Sabtu`, `Minggu`; e.g., `Kamis, 10-12-2026`).
+   - Inside `TTF Maker / Hasil Font`, reuse `<Hari>, DD-MM-YYYY` if present, create only if missing.
+4. **Create `<slug>.zip` (`File Asli/` + `Thumbnail/`), Upload to Drive, Send in Chat & Archive**:
    - Package `output/<slug>` via **1 single static command**:
      ```bash
      python3 scripts/pack_output.py output/<slug>
      ```
-     This creates `output/<slug>.zip` containing `File Asli/<slug>.ttf` and `Thumbnail/<slug>_thumbnail_1.png`, `<slug>_thumbnail_bg.png` **directly at the zip root** (NO extra wrapper folder when unzipped!).
-   - Inside `TTF Maker / Hasil Font`, check current **WIB (`UTC+7`)** date folder named **`<Hari>, DD-MM-YYYY`** (e.g., `Rabu, 09-12-2026`). Reuse if present, create if missing.
-   - Upload **`<slug>.zip`** directly into `TTF Maker / Hasil Font / <Hari>, DD-MM-YYYY/`.
-6. **Archive Processed Reference & Deliver `.zip`**:
-   - Move ONLY the 1 processed reference image from `Referensi Font` into `Sudah Dieksekusi`.
-   - Send **`<slug>.zip`** directly in chat (plus inline preview & concise summary of 70/30 style variation, `[ok] Grid QA passed`, and Drive path).
+     Creates `output/<slug>.zip` containing `File Asli/<slug>.ttf` (1 file) and `Thumbnail/` (`<slug>_thumbnail_1.png`, `<slug>_thumbnail_bg.png`) directly at zip root without extra wrapper folders.
+   - Upload **`<slug>.zip`** into `TTF Maker / Hasil Font / <Hari>, DD-MM-YYYY/`.
+   - **Send `<slug>.zip` directly in chat too!**
+   - **Archive in `Sudah Dieksekusi`**:
+     - Mode 1 / 2: Move ONLY the processed reference image from `01_Wajib_Mirip` / `02_Referensi_Gaya` into `Sudah Dieksekusi`.
+     - Mode 3 (`AUTO MESIN`): Upload a lightweight marker file named **`MESIN_<Kategori>_<slug>.txt`** (e.g., `MESIN_Serif_aurelia.txt`, containing 3 brief lines: category, sub-style/traits, quote) into `Sudah Dieksekusi` so future `AUTO MESIN` runs skip similar concepts within the 15–30 recent window!
