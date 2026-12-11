@@ -20,7 +20,9 @@
 Determine execution mode from Google Drive `TTF Maker` (details in Section 5):
 - **Mode 1 (`01_Wajib_Mirip`)**: Copy **~85–95%** of the reference letterforms, contrast, posture, terminals, & swashes cleanly into the grid (while still guaranteeing 4-sided 15–24px grid safe margins).
 - **Mode 2 (`02_Referensi_Gaya` or legacy `Referensi Font`)**: Keep **~60–70% style DNA** + design **~30–40% structural changes** in `work/style_blueprint.txt` so the font is original & copyright-safe.
-- **Mode 3 (`AUTO MESIN` — When `01` & `02` are empty)**: Design a **100% original font** following your balanced category selection (`Serif`, `SansSerif`, `Display`, `Handwritten`, `Formal`, `Brush`) that hasn't been repeated across the **last 15–30 `MESIN_` records** in `Sudah Dieksekusi`.
+- **Mode 3 (`AUTO MESIN` — When `01` & `02` are empty)**: Check the newest `15–25` `MESIN_` entries AND **visually inspect the `6–10` newest `MESIN_*.png` specimen images** in `Sudah Dieksekusi` (`Serif`, `SansSerif`, `Display`, `Handwritten`, `Formal`, `Brush`), then **simulate the manual ref workflow**:
+  - **Path A (New Concept)**: First generate **`work/mesin_ref.png`** (a crisp 1–2 word black `#000000` specimen on pure `#FFFFFF` white background matching your artistic typography prompt), analyze that generated image visually, and attach **`work/mesin_ref.png`** when filling the 3 glyph grids!
+  - **Path B (*Visual Remix* from Past `MESIN_*.png`)**: Optionally pick 1 past `MESIN_*.png` from `Sudah Dieksekusi`, analyze it, and attach it with flexible adaptation targets (e.g., ~50% kept visual traits + ~50% new stroke/terminal/proportion edits fitting the concept).
 
 Classify the blueprint into `font_config.json` parameters:
 
@@ -39,7 +41,7 @@ Classify the blueprint into `font_config.json` parameters:
 Before calling any image generation tool, write `work/style_blueprint.txt`:
 - **Mode 1 (`01_Wajib_Mirip`)**: Record stroke proportions, slant, serifs/terminals, and swashes to match **~85–95%** faithfully inside the 4-sided grid margin.
 - **Mode 2 (`02_Referensi_Gaya`)**: Explicitly list **~60–70% DNA kept** AND **~30–40% concrete edits** (e.g., convert rounded ball terminals into crisp chiseled spurs, widen counters on `a/e/s`, redesign `T/S/R/Q` swashes, alter crossbar curve on `A/H/f/t`, adjust x-height proportion) so the generated font is copyright-safe.
-- **Mode 3 (`AUTO MESIN`)**: State the balanced-selected **Category** (`Serif` / `SansSerif` / `Display` / `Handwritten` / `Formal` / `Brush`), weight contrast, posture/slant, terminal geometry, & aesthetic personality distinct from the last 15–30 `MESIN_` fonts.
+- **Mode 3 (`AUTO MESIN`)**: State the balanced-selected **Category** (`Serif` / `SansSerif` / `Display` / `Handwritten` / `Formal` / `Brush`), confirm visual contrast against inspected `MESIN_*.png` specimens, specify your **1-Word Reference Concept Prompt** for `work/mesin_ref.png` (or flexible remix split e.g. ~50% kept / ~50% modified if remixing a past `MESIN_*.png`), stroke contrast, slant, terminals, and aesthetic personality.
 
 ### C. Aesthetic Naming Convention
 Choose **1–2 aesthetic vocabulary words** mixing **Indonesian & foreign (Latin/French/Japanese/Nordic/Sanskrit/Arabic-inspired) elegance** that match the font's personality:
@@ -66,9 +68,10 @@ This creates 3 template PNGs + `work/grids/grid_manifest.json` (`360x420` tall c
 - **Mode 1 (`01_Wajib_Mirip`) / Mode 2 (`02_Referensi_Gaya`)**:
   - **Sheet 1 (`sheet_1_upper.png`)**: Attach BOTH **(1) blank `work/grids/sheet_1_upper.png`** AND **(2) the Drive reference image (`ref_image`)**, with prompt specifying Mode 1 (~85-95% match) or Mode 2 (70% DNA / 30% edits).
   - **Sheet 2 (`sheet_2_lower.png`) & Sheet 3 (`sheet_3_num_sym.png`)**: Attach **(1) blank template**, **(2) `work/filled_sheet_1.png` (passed QA)**, AND **(3) `ref_image`**.
-- **Mode 3 (`AUTO MESIN` — no reference image)**:
-  - **Sheet 1 (`sheet_1_upper.png`)**: Attach blank `work/grids/sheet_1_upper.png` with rich typographic instructions from `work/style_blueprint.txt` (exact category, contrast, stroke ends, alignment).
-  - **Sheet 2 & Sheet 3**: Attach blank template + **`work/filled_sheet_1.png`** so weight, x-height, slant, and stroke style match cleanly across all 3 sheets!
+- **Mode 3 (`AUTO MESIN` — Self-Generated Visual Reference First!)**:
+  - **Step 2A (Before Sheet 1!)**: Generate **`work/mesin_ref.png`** — a clean **1–2 word specimen** (e.g. `"Font"`, `"Nirmala"`) rendered strictly in **pure black `#000000` on flat pure white `#FFFFFF` background** using your detailed visual concept prompt (or use a selected past `MESIN_*.png` + transformation spec). Visually analyze `work/mesin_ref.png` as if a user had uploaded it to `01_Wajib_Mirip`/`02_Referensi_Gaya`!
+  - **Sheet 1 (`sheet_1_upper.png`)**: Attach **(1) blank `work/grids/sheet_1_upper.png`** AND **(2) `work/mesin_ref.png`** (or remixed `MESIN_*.png`) so uppercase letterforms faithfully embody your visual concept (~85–95% match for fresh concept, flexible % for remix).
+  - **Sheet 2 & Sheet 3**: Attach **(1) blank template**, **(2) `work/filled_sheet_1.png`**, AND **(3) `work/mesin_ref.png`** so lowercase, digits, & symbols stay 100% unified!
 
 Strict drawing constraints inside EVERY image-gen prompt:
 1. Keep `#FFFFFF` pure background and light-blue box/baseline guides intact (do NOT darken the guide lines).
@@ -181,9 +184,10 @@ When executing the automated Drive workflow inside `TTF Maker`:
    - **Check `01_Wajib_Mirip` first**: Sort images `createdTime ASC` (FIFO). If any exist -> pick oldest 1 image (**Mode 1: Wajib Mirip**).
    - **Else check `02_Referensi_Gaya`** *(and legacy `Referensi Font` if non-empty)*: Sort images `createdTime ASC`. If any exist -> pick oldest 1 image (**Mode 2: Referensi Gaya 70/30**).
    - **Else (BOTH empty) -> `AUTO MESIN` (Never Stop Empty!)**:
-     1. Query ONLY the **newest 15–30 files starting with `MESIN_`** inside `Sudah Dieksekusi` (`name contains 'MESIN_'`, sorted `createdTime desc`, limit `25` — **NEVER scan the entire Drive folder** so tokens stay ultra low!).
-     2. Read category tags from those `MESIN_*` filenames across 6 font categories (`Serif`, `SansSerif`, `Display`, `Handwritten`, `Formal`, `Brush`), block the 1–2 most recent categories (*anti-streak*), and pick randomly from the **least-used** category + current typography market taste!
-     3. Design an original font concept & aesthetic slug distinct from those last 15–30 `MESIN_` entries.
+     1. Query ONLY the **newest `15–25` files starting with `MESIN_`** inside `Sudah Dieksekusi` (`name contains 'MESIN_'`, sorted `createdTime desc`, limit `25` — **NEVER scan the entire Drive folder!**).
+     2. Open and **visually inspect the `6–10` newest `MESIN_*.png` images** (`_thumbnail_1.png` white specimens) so you physically *see* the letterforms, contrast, stroke weight, and aesthetics already produced by the engine.
+     3. Read category tags across 6 font categories (`Serif`, `SansSerif`, `Display`, `Handwritten`, `Formal`, `Brush`), block 1–2 recent categories (*anti-streak*), and pick the least-used category.
+     4. Either design a visually contrasting new concept (**generate 1-word `#000000`-on-`#FFFFFF` `work/mesin_ref.png` first**, analyze it visually, and trace into grids), OR perform a *Guided Visual Remix* from a chosen past `MESIN_*.png` with flexible keep/modify percentages fitting the concept.
 3. **Compute Today's Date Folder in WIB (`UTC+7`)**:
    - Format: **`<Hari>, DD-MM-YYYY`** (`Senin`, `Selasa`, `Rabu`, `Kamis`, `Jumat`, `Sabtu`, `Minggu`; e.g., `Kamis, 10-12-2026`).
    - Inside `TTF Maker / Hasil Font`, reuse `<Hari>, DD-MM-YYYY` if present, create only if missing.
@@ -195,6 +199,6 @@ When executing the automated Drive workflow inside `TTF Maker`:
      Creates `output/<slug>.zip` containing `File Asli/<slug>.ttf` (1 file) and `Thumbnail/` (`<slug>_thumbnail_1.png`, `<slug>_thumbnail_bg.png`) directly at zip root without extra wrapper folders.
    - Upload **`<slug>.zip`** into `TTF Maker / Hasil Font / <Hari>, DD-MM-YYYY/`.
    - **Send `<slug>.zip` directly in chat!** Keep the chat message ultra-brief — **NO long explanation/summary**, simply say **`"Sudah beres."`** (plus `[ok] Grid QA passed` if needed).
-   - **Archive in `Sudah Dieksekusi`**:
+   - **Archive in `Sudah Dieksekusi` (Visual PNG Only, NO `.txt`!)**:
      - Mode 1 / 2: Move ONLY the processed reference image from `01_Wajib_Mirip` / `02_Referensi_Gaya` into `Sudah Dieksekusi`.
-     - Mode 3 (`AUTO MESIN`): Upload a lightweight marker file named **`MESIN_<Kategori>_<slug>.txt`** (e.g., `MESIN_Serif_aurelia.txt`, containing 3 brief lines: category, sub-style/traits, quote) into `Sudah Dieksekusi` so future `AUTO MESIN` runs skip similar concepts within the 15–30 recent window!
+     - Mode 3 (`AUTO MESIN`): Upload **`output/<slug>/<slug>_thumbnail_1.png`** (the crisp black-on-white typography specimen!) directly into `Sudah Dieksekusi` renamed as **`MESIN_<Kategori>_<slug>.png`** (e.g., `MESIN_Handwritten_wijaya.png`). **Do NOT create separate `.txt` log files** — the filename + specimen image holds both category tag and complete visual DNA in one lightweight file!
