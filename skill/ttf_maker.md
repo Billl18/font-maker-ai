@@ -191,14 +191,18 @@ When executing the automated Drive workflow inside `TTF Maker`:
 3. **Compute Today's Date Folder in WIB (`UTC+7`)**:
    - Format: **`<Hari>, DD-MM-YYYY`** (`Senin`, `Selasa`, `Rabu`, `Kamis`, `Jumat`, `Sabtu`, `Minggu`; e.g., `Kamis, 10-12-2026`).
    - Inside `TTF Maker / Hasil Font`, reuse `<Hari>, DD-MM-YYYY` if present, create only if missing.
-4. **Create `<slug>.zip` (`File Asli/` + `Thumbnail/`), Upload to Drive, Send in Chat & Archive**:
+4. **Create Comparison PNG, Pack `<slug>.zip` (`File Asli/` + `Thumbnail/`), Upload to Drive, Send in Chat & Archive**:
+   - Generate the 1-frame side-by-side comparison PNG first:
+     ```bash
+     python3 scripts/make_comparison.py --ref <work/mesin_ref.png_or_ref_image> --result output/<slug>/<slug>_thumbnail_1.png output/<slug>/<slug>_thumbnail_bg.png --out work/comparison_<slug>.png
+     ```
    - Package `output/<slug>` via **1 single static command**:
      ```bash
      python3 scripts/pack_output.py output/<slug>
      ```
      Creates `output/<slug>.zip` containing `File Asli/<slug>.ttf` (1 file) and `Thumbnail/` (`<slug>_thumbnail_1.png`, `<slug>_thumbnail_bg.png`) directly at zip root without extra wrapper folders.
    - Upload **`<slug>.zip`** into `TTF Maker / Hasil Font / <Hari>, DD-MM-YYYY/`.
-   - **Send `<slug>.zip` directly in chat!** Keep the chat message ultra-brief — **NO long explanation/summary**, simply say **`"Sudah beres."`** (plus `[ok] Grid QA passed` if needed).
-   - **Archive in `Sudah Dieksekusi` (Visual PNG Only, NO `.txt`!)**:
-     - Mode 1 / 2: Move ONLY the processed reference image from `01_Wajib_Mirip` / `02_Referensi_Gaya` into `Sudah Dieksekusi`.
-     - Mode 3 (`AUTO MESIN`): Upload **`output/<slug>/<slug>_thumbnail_1.png`** (the crisp black-on-white typography specimen!) directly into `Sudah Dieksekusi` renamed as **`MESIN_<Kategori>_<slug>.png`** (e.g., `MESIN_Handwritten_wijaya.png`). **Do NOT create separate `.txt` log files** — the filename + specimen image holds both category tag and complete visual DNA in one lightweight file!
+   - **Send `<slug>.zip` AND display `work/comparison_<slug>.png` directly in chat!** Keep the chat message ultra-brief — **NO long explanation/summary**, simply say **`"Sudah beres."`** (plus `[ok] Grid QA passed` if needed).
+   - **Archive in `Sudah Dieksekusi` (1 Combined Comparison PNG Only, NO `.txt`!)**:
+     - Mode 1 / 2: Move ONLY the processed reference image from `01_Wajib_Mirip` / `02_Referensi_Gaya` into `Sudah Dieksekusi` AND upload `work/comparison_<slug>.png` as **`COMPARE_<slug>.png`**.
+     - Mode 3 (`AUTO MESIN`): Upload **`work/comparison_<slug>.png`** (combining Nano Banana reference + rendered font output side-by-side in 1 image!) directly into `Sudah Dieksekusi` renamed as **`MESIN_<Kategori>_<slug>.png`** (e.g., `MESIN_Handwritten_wijaya.png`). **Do NOT create separate `.txt` log files** — the filename + comparison PNG holds both category tag and visual before/after reference in one lightweight file!

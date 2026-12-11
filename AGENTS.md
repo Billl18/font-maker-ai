@@ -5,6 +5,7 @@ All coding/task agents operating in this repository MUST read and obey [`skill/t
 ## Key Rules
 - Run `bash scripts/setup.sh` first.
 - Never replace `scripts/build_ttf.py` or `scripts/render_specimen.py` with inline `python3 -c` scripts.
-- Respect `TTF Maker` 3-mode priority (`01_Wajib_Mirip` -> `02_Referensi_Gaya` -> `AUTO MESIN` reading only last 15-30 `MESIN_` entries in `Sudah Dieksekusi` for balanced category rotation: `Serif`, `SansSerif`, `Display`, `Handwritten`, `Formal`, `Brush`).
-- Package `.zip` via `scripts/pack_output.py output/<slug>` (`File Asli/<slug>.ttf` + `Thumbnail/` 2 PNGs), upload to WIB date folder `<Hari>, DD-MM-YYYY` in `Hasil Font`, archive reference OR save `MESIN_<Kategori>_<slug>.txt` in `Sudah Dieksekusi`, and send `.zip` in chat.
+- Respect `TTF Maker` 3-mode priority (`01_Wajib_Mirip` -> `02_Referensi_Gaya` -> `AUTO MESIN` reading 15–25 newest `MESIN_` entries and visually inspecting 6–10 newest `MESIN_*.png` images in `Sudah Dieksekusi` for balanced category rotation: `Serif`, `SansSerif`, `Display`, `Handwritten`, `Formal`, `Brush`).
+- Generate side-by-side comparison PNG via `python3 scripts/make_comparison.py --ref <ref_img> --result output/<slug>/<slug>_thumbnail_1.png output/<slug>/<slug>_thumbnail_bg.png --out work/comparison_<slug>.png`.
+- Package `.zip` via `scripts/pack_output.py output/<slug>` (`File Asli/<slug>.ttf` + `Thumbnail/` 2 PNGs), upload to WIB date folder `<Hari>, DD-MM-YYYY` in `Hasil Font`, archive reference / `work/comparison_<slug>.png` as `MESIN_<Kategori>_<slug>.png` (or `COMPARE_<slug>.png`, NO `.txt`) in `Sudah Dieksekusi`, and **send `.zip` + display `work/comparison_<slug>.png` in chat**.
 - Always inspect generated grids and rendered specimen thumbnails visually before uploading.

@@ -15,7 +15,7 @@ from pathlib import Path
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 MASTER_EXTS = {".psd", ".psb", ".mp4", ".ttf", ".otf", ".pdf", ".glb", ".stl", ".3mf", ".step", ".obj"}
-SKIP_SUBSTRINGS = ("qa_sheet", "clip_audit", "preview_sheet", ".opt.", "listing_info")
+SKIP_SUBSTRINGS = ("qa_sheet", "clip_audit", "preview_sheet", "comparison", ".opt.", "listing_info")
 
 
 def should_skip(path: Path) -> bool:
@@ -50,9 +50,9 @@ def pack_folder(src_dir: Path, zip_path: Path) -> list[str]:
     used_arcs: set[str] = set()
     zip_path.parent.mkdir(parents=True, exist_ok=True)
 
-    with zipfile.ZipFile(zip_path, "w") as zf:
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         m = masters[0]
-        comp_m = zipfile.ZIP_STORED if m.suffix.lower() in {".mp4", ".psd", ".psb"} else zipfile.ZIP_DEFLATED
+        comp_m = zipfile.ZIP_STORED if m.suffix.lower() == ".mp4" else zipfile.ZIP_DEFLATED
         arc_m = f"File Asli/{m.name}"
         zf.write(m, arcname=arc_m, compress_type=comp_m)
         entries.append(arc_m)

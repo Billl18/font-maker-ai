@@ -26,7 +26,7 @@ jobs:
           bash scripts/setup.sh
 
       - name: Syntax check all Python scripts
-        run: python3 -m py_compile scripts/make_grid.py scripts/build_ttf.py scripts/render_specimen.py
+        run: python3 -m py_compile scripts/make_grid.py scripts/build_ttf.py scripts/render_specimen.py scripts/make_comparison.py scripts/pack_output.py
 
       - name: Run full Linux smoke test (grid -> build_ttf -> render_specimen)
         run: |
@@ -72,4 +72,6 @@ jobs:
           EOF
           python3 scripts/build_ttf.py /tmp/fm_test/cfg.json
           python3 scripts/render_specimen.py /tmp/fm_test/out/wijaya.ttf --font-name "Wijaya" --out-dir /tmp/fm_test/out --hero-word "The AVATAR"
-          ls -lh /tmp/fm_test/out/wijaya.ttf /tmp/fm_test/out/wijaya_thumbnail_1.png /tmp/fm_test/out/wijaya_thumbnail_bg.png
+          python3 scripts/make_comparison.py --ref /tmp/fm_test/filled_1.png --result /tmp/fm_test/out/wijaya_thumbnail_1.png /tmp/fm_test/out/wijaya_thumbnail_bg.png --out /tmp/fm_test/comparison.png
+          python3 scripts/pack_output.py /tmp/fm_test/out --name wijaya
+          ls -lh /tmp/fm_test/out/wijaya.ttf /tmp/fm_test/comparison.png /tmp/fm_test/wijaya.zip
