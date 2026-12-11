@@ -43,8 +43,9 @@ Before calling any image generation tool, write `work/style_blueprint.txt`:
 - **Mode 2 (`02_Referensi_Gaya`)**: Explicitly list **~60–70% DNA kept** AND **~30–40% concrete edits** (e.g., convert rounded ball terminals into crisp chiseled spurs, widen counters on `a/e/s`, redesign `T/S/R/Q` swashes, alter crossbar curve on `A/H/f/t`, adjust x-height proportion) so the generated font is copyright-safe.
 - **Mode 3 (`AUTO MESIN`)**: State the balanced-selected **Category** (`Serif` / `SansSerif` / `Display` / `Handwritten` / `Formal` / `Brush`), confirm visual contrast against inspected `MESIN_*.png` specimens, specify your **1-Word Reference Concept Prompt** for `work/mesin_ref.png` (or flexible remix split e.g. ~50% kept / ~50% modified if remixing a past `MESIN_*.png`), stroke contrast, slant, terminals, and aesthetic personality.
 
-### C. Aesthetic Naming Convention
-Choose **1–2 aesthetic vocabulary words** mixing **Indonesian & foreign (Latin/French/Japanese/Nordic/Sanskrit/Arabic-inspired) elegance** that match the font's personality:
+### C. Aesthetic Naming Convention & Anti-Double Registry (`_used_font_names.txt`)
+- **Mandatory Unique Name Check**: Before finalizing `<slug>` / `font_name`, ALWAYS read **`_used_font_names.txt`** inside Google Drive `TTF Maker / Sudah Dieksekusi/` (create it on first run if missing; keep ONLY **1** file `_used_font_names.txt` without duplicating) plus the queried `MESIN_` entries, and ensure your chosen `<slug>` / `font_name` is **100% unused** (case-insensitive check across ALL past Queue & Auto fonts)!
+- Choose **1–2 aesthetic vocabulary words** mixing **Indonesian & foreign (Latin/French/Japanese/Nordic/Sanskrit/Arabic-inspired) elegance** that match the font's personality:
 - Examples: `wijaya`, `nirmala`, `senja`, `aksara`, `kaldera`, `lumiere`, `solenne`, `velora`, `kintsugi`, `zafirah`, `nadira`, `mahika`, `seraphis`, `altair`, `kirana`, `palapa`, `sandhya`.
 - Rules:
   - **File & folder slug (`slug`)**: strictly lowercase ASCII `[a-z0-9_]` without spaces or hyphens (prefer single word like `wijaya`, or `senja_kara`). Example: `wijaya.ttf`, `01_wijaya_thumbnail_bg.png`, `02_wijaya_thumbnail_1.png`, uploaded inside folder `<slug>/` -> `wijaya/`.
@@ -203,6 +204,7 @@ When executing the automated Drive workflow inside `TTF Maker`:
      Creates `output/<slug>.zip` containing `File Asli/<slug>.ttf` (1 file) and `Thumbnail/` (`01_<slug>_thumbnail_bg.png`, `02_<slug>_thumbnail_1.png`) directly at zip root without extra wrapper folders.
    - Upload **`<slug>.zip`** into `TTF Maker / Hasil Font / <Hari>, DD-MM-YYYY/`.
    - **Send `<slug>.zip` AND display `work/comparison_<slug>.png` directly in chat!** Keep the chat message ultra-brief — **NO long explanation/summary**, simply say **`"Sudah beres."`** (plus `[ok] Grid QA passed` if needed).
-   - **Archive in `Sudah Dieksekusi` (1 Combined Comparison PNG Only, NO `.txt`!)**:
+   - **Archive & Update `_used_font_names.txt` in `Sudah Dieksekusi` (1 Combined Comparison PNG, NO per-font `.txt`!)**:
      - Mode 1 / 2: Move ONLY the processed reference image from `01_Wajib_Mirip` / `02_Referensi_Gaya` into `Sudah Dieksekusi` AND upload `work/comparison_<slug>.png` as **`COMPARE_<slug>.png`**.
-     - Mode 3 (`AUTO MESIN`): Upload **`work/comparison_<slug>.png`** (combining Nano Banana reference + rendered font output side-by-side in 1 image!) directly into `Sudah Dieksekusi` renamed as **`MESIN_<Kategori>_<slug>.png`** (e.g., `MESIN_Handwritten_wijaya.png`). **Do NOT create separate `.txt` log files** — the filename + comparison PNG holds both category tag and visual before/after reference in one lightweight file!
+     - Mode 3 (`AUTO MESIN`): Upload **`work/comparison_<slug>.png`** (combining Nano Banana reference + rendered font output side-by-side in 1 image!) directly into `Sudah Dieksekusi` renamed as **`MESIN_<Kategori>_<slug>.png`** (e.g., `MESIN_Handwritten_wijaya.png`). **Do NOT create separate per-font `.txt` logs**.
+     - **Update Name Registry (`_used_font_names.txt`)**: Append the newly published font (`<slug> | <font_name> | <Kategori_or_Mode>`) to the single **`_used_font_names.txt`** file inside `Sudah Dieksekusi` so future runs NEVER pick a duplicate font name!
