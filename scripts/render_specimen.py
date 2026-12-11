@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Render Typography Specimen (_thumbnail_1.png) and Themed Showcase (_thumbnail_bg.png)
+Render Themed Showcase (01_<slug>_thumbnail_bg.png) and Typography Specimen (02_<slug>_thumbnail_1.png)
 using exact OpenType GPOS shaping from uharfbuzz + FreeType rendering via Pillow.
 """
 
@@ -186,16 +186,16 @@ def main() -> int:
     slug = ttf_path.stem
     out_dir = Path(args.out_dir)
 
-    render_specimen_clean(ttf_path, args.font_name, out_dir / f"{slug}_thumbnail_1.png")
     render_showcase_bg(
         ttf_path,
         args.font_name,
-        out_dir / f"{slug}_thumbnail_bg.png",
+        out_dir / f"01_{slug}_thumbnail_bg.png",
         bg_image=Path(args.bg_image) if args.bg_image else None,
         hero_word=args.hero_word,
         subtitle=args.subtitle,
         theme_mode=args.theme_mode,
     )
+    render_specimen_clean(ttf_path, args.font_name, out_dir / f"02_{slug}_thumbnail_1.png")
     return 0
 
 

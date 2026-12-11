@@ -47,7 +47,7 @@ Before calling any image generation tool, write `work/style_blueprint.txt`:
 Choose **1–2 aesthetic vocabulary words** mixing **Indonesian & foreign (Latin/French/Japanese/Nordic/Sanskrit/Arabic-inspired) elegance** that match the font's personality:
 - Examples: `wijaya`, `nirmala`, `senja`, `aksara`, `kaldera`, `lumiere`, `solenne`, `velora`, `kintsugi`, `zafirah`, `nadira`, `mahika`, `seraphis`, `altair`, `kirana`, `palapa`, `sandhya`.
 - Rules:
-  - **File & folder slug (`slug`)**: strictly lowercase ASCII `[a-z0-9_]` without spaces or hyphens (prefer single word like `wijaya`, or `senja_kara`). Example: `wijaya.ttf`, `wijaya_thumbnail_1.png`, `wijaya_thumbnail_bg.png`, uploaded inside folder `<slug>/` -> `wijaya/`.
+  - **File & folder slug (`slug`)**: strictly lowercase ASCII `[a-z0-9_]` without spaces or hyphens (prefer single word like `wijaya`, or `senja_kara`). Example: `wijaya.ttf`, `01_wijaya_thumbnail_bg.png`, `02_wijaya_thumbnail_1.png`, uploaded inside folder `<slug>/` -> `wijaya/`.
   - **Display `font_name`**: Title Case matching the slug, e.g., `"Wijaya"` or `"Senja Kara"`.
 
 ---
@@ -150,21 +150,21 @@ python3 scripts/render_specimen.py output/wijaya/wijaya.ttf \
   --subtitle "Every dawn writes a new story" \
   --theme-mode light
 ```
-This outputs TWO exact files:
-- `output/wijaya/wijaya_thumbnail_1.png`: Clean black-on-white typography & kerning test sheet (`The Quick Brown Fox`, `AVATAR Wave To Yo`, `Hamburgefontsiv`, `MINIMUM`, full `A-Z a-z 0-9 !?&`) rendered with **real HarfBuzz `kern` GPOS shaping**.
-- `output/wijaya/wijaya_thumbnail_bg.png`: High-contrast themed showcase card (`wijaya` hero typography + sample words + clean frame) ready to preview!
+This outputs TWO numbered files (`01_` = main storefront display):
+- `output/wijaya/01_wijaya_thumbnail_bg.png`: High-contrast themed showcase card (`wijaya` hero typography + sample words + clean frame) as **`01_`** storefront cover!
+- `output/wijaya/02_wijaya_thumbnail_1.png`: Clean black-on-white typography & kerning test sheet (`The Quick Brown Fox`, `AVATAR Wave To Yo`, `Hamburgefontsiv`, `MINIMUM`, full `A-Z a-z 0-9 !?&`) rendered with **real HarfBuzz `kern` GPOS shaping**.
 
 ### Step 4B: Mandatory Visual Inspection & Micro-Tuning Loop (Max 2 Iterations)
-Open **BOTH** `wijaya_thumbnail_1.png` and `wijaya_thumbnail_bg.png` using your image viewer tool and verify EVERY item below before uploading:
+Open **BOTH** `01_wijaya_thumbnail_bg.png` and `02_wijaya_thumbnail_1.png` using your image viewer tool and verify EVERY item below before uploading:
 - **Zero Cropped / Flat-Cut Glyphs Check (TOP, BOTTOM, LEFT, RIGHT)**:
-  - Inspect full glyph showcase (`A-Z a-z 0-9 !?&`) in `wijaya_thumbnail_1.png`: make sure descender loops/tails (`f, g, j, p, q, y, z`) are **completely rounded/pointed and intact — NEVER cut flat horizontally at the bottom**!
+  - Inspect full glyph showcase (`A-Z a-z 0-9 !?&`) in `02_wijaya_thumbnail_1.png`: make sure descender loops/tails (`f, g, j, p, q, y, z`) are **completely rounded/pointed and intact — NEVER cut flat horizontally at the bottom**!
   - Make sure tall caps/ascenders (`A-Z, b, d, h, k, l`) are NOT clipped flat at the top, and wide swashes (`T, S, Q, W, f, y`) are NOT sliced off on left or right!
   - If ANY character looks clipped flat at bottom/top/left/right even after passing `build_ttf.py`, return to the grid image, scale/re-generate that sheet cleanly with wider cell padding, rebuild `.ttf`, and re-render before uploading!
 - Check kerning visually on `"The"`, `"Quick"`, `"AVATAR"`, `"Wave"`, `"To"`, `"Yo"`, and the hero title:
   - Is `T` + `h` too far apart (`T   he`)? Add `"Th": -25` (or `-40`) to `kern_overrides`.
   - Is `A` + `V` or `T` + `o` colliding or cramped? Add `"AV": 20` or `"To": -15` etc.
   - Are holes inside `o, e, a, A, B, P, R` clean black-on-white without filled-in blobs?
-  - In `wijaya_thumbnail_bg.png`, is the font super crisp and **high-contrast** against the background? (If dark text on dark bg or faint contrast, flip `--theme-mode dark|light` and re-run `render_specimen.py`).
+  - In `01_wijaya_thumbnail_bg.png`, is the font super crisp and **high-contrast** against the background? (If dark text on dark bg or faint contrast, flip `--theme-mode dark|light` and re-run `render_specimen.py`).
 - If you edit `kern_overrides`, re-run `build_ttf.py` + `render_specimen.py` and verify the updated PNGs before uploading.
 
 ---
@@ -185,7 +185,7 @@ When executing the automated Drive workflow inside `TTF Maker`:
    - **Else check `02_Referensi_Gaya`** *(and legacy `Referensi Font` if non-empty)*: Sort images `createdTime ASC`. If any exist -> pick oldest 1 image (**Mode 2: Referensi Gaya 70/30**).
    - **Else (BOTH empty) -> `AUTO MESIN` (Never Stop Empty!)**:
      1. Query ONLY the **newest `15–25` files starting with `MESIN_`** inside `Sudah Dieksekusi` (`name contains 'MESIN_'`, sorted `createdTime desc`, limit `25` — **NEVER scan the entire Drive folder!**).
-     2. Open and **visually inspect the `6–10` newest `MESIN_*.png` images** (`_thumbnail_1.png` white specimens) so you physically *see* the letterforms, contrast, stroke weight, and aesthetics already produced by the engine.
+     2. Open and **visually inspect the `6–10` newest `MESIN_*.png` images** so you physically *see* the letterforms, contrast, stroke weight, and aesthetics already produced by the engine.
      3. Read category tags across 6 font categories (`Serif`, `SansSerif`, `Display`, `Handwritten`, `Formal`, `Brush`), block 1–2 recent categories (*anti-streak*), and pick the least-used category.
      4. Either design a visually contrasting new concept (**generate 1-word `#000000`-on-`#FFFFFF` `work/mesin_ref.png` first**, analyze it visually, and trace into grids), OR perform a *Guided Visual Remix* from a chosen past `MESIN_*.png` with flexible keep/modify percentages fitting the concept.
 3. **Compute Today's Date Folder in WIB (`UTC+7`)**:
@@ -194,13 +194,13 @@ When executing the automated Drive workflow inside `TTF Maker`:
 4. **Create Comparison PNG, Pack `<slug>.zip` (`File Asli/` + `Thumbnail/`), Upload to Drive, Send in Chat & Archive**:
    - Generate the 1-frame side-by-side comparison PNG first:
      ```bash
-     python3 scripts/make_comparison.py --ref <work/mesin_ref.png_or_ref_image> --result output/<slug>/<slug>_thumbnail_1.png output/<slug>/<slug>_thumbnail_bg.png --out work/comparison_<slug>.png
+     python3 scripts/make_comparison.py --ref <work/mesin_ref.png_or_ref_image> --result output/<slug>/02_<slug>_thumbnail_1.png output/<slug>/01_<slug>_thumbnail_bg.png --out work/comparison_<slug>.png
      ```
    - Package `output/<slug>` via **1 single static command**:
      ```bash
      python3 scripts/pack_output.py output/<slug>
      ```
-     Creates `output/<slug>.zip` containing `File Asli/<slug>.ttf` (1 file) and `Thumbnail/` (`<slug>_thumbnail_1.png`, `<slug>_thumbnail_bg.png`) directly at zip root without extra wrapper folders.
+     Creates `output/<slug>.zip` containing `File Asli/<slug>.ttf` (1 file) and `Thumbnail/` (`01_<slug>_thumbnail_bg.png`, `02_<slug>_thumbnail_1.png`) directly at zip root without extra wrapper folders.
    - Upload **`<slug>.zip`** into `TTF Maker / Hasil Font / <Hari>, DD-MM-YYYY/`.
    - **Send `<slug>.zip` AND display `work/comparison_<slug>.png` directly in chat!** Keep the chat message ultra-brief — **NO long explanation/summary**, simply say **`"Sudah beres."`** (plus `[ok] Grid QA passed` if needed).
    - **Archive in `Sudah Dieksekusi` (1 Combined Comparison PNG Only, NO `.txt`!)**:
