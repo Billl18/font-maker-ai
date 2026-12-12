@@ -10,6 +10,7 @@ import argparse
 from pathlib import Path
 
 import uharfbuzz as hb
+from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 
@@ -171,6 +172,56 @@ def render_showcase_bg(
     print(f"[ok] Specimen BG written: {out_path}")
 
 
+def render_qa_sheet(
+    ttf_path: Path,
+    font_name: str,
+    out_path: Path,
+    sample_word: str = "The AVATAR Wave",
+) -> None:
+    """Render typography proofing sheet with baseline, x-height, and cap-height guide lines."""
+    w, h = 1600, 1000
+    img = Image.new("RGB", (w, h), (255, 255, 255))
+    draw = ImageDraw.Draw(img)
+    ui_font = ImageFont.load_default()
+
+    blob = hb.Blob.from_file_path(str(ttf_path))
+    face = hb.Face(blob)
+    upem = face.upem
+    hb_font = hb.Font(face)
+
+    tt = TTFont(str(ttf_path))
+    os2 = tt["OS/2"]
+    cap_h = float(getattr(os2, "sCapHeight", 720))
+    x_h = float(getattr(os2, "sxHeight", 500))
+
+    draw.text((80, 34), f"{font_name.upper()} — INTERNAL METRIC, WEIGHT & KERNING QA PROOF (NON-DELIVERABLE)", fill=(100, 116, 139), font=ui_font)
+    draw.line([(80, 58), (w - 80, 58)], fill=(226, 232, 240), width=2)
+
+    proof_lines = [
+        ("HHHOOO HOH nnnooo non", 112, 200),
+        (f"{sample_word}  The Veloce  The Sektor", 96, 360),
+        ("Hamburgefontsiv  AVATAR  To Yo Wa Tr A-s", 84, 515),
+        ("ABCDEFGHIJKLMNOPQRSTUVWXYZ", 62, 665),
+        ("abcdefghijklmnopqrstuvwxyz", 62, 795),
+        ("0123456789 . , ! ? - & : ' \" / ( )", 56, 915),
+    ]
+
+    for text, px, by in proof_lines:
+        sc = px / float(upem)
+        draw.line([(72, by), (w - 72, by)], fill=(34, 197, 94), width=1)
+        draw.line([(72, by - x_h * sc), (w - 72, by - x_h * sc)], fill=(59, 130, 246), width=1)
+        draw.line([(72, by - cap_h * sc), (w - 72, by - cap_h * sc)], fill=(239, 68, 68), width=1)
+        try:
+            pil_f = ImageFont.truetype(str(ttf_path), size=px)
+            draw_shaped_text(draw, pil_f, hb_font, upem, text, 80, by, px, (15, 23, 42), align="left")
+        except Exception as exc:
+            draw.text((80, by - px // 2), f"[Fallback: {text}] ({exc})", fill=(180, 30, 30), font=ui_font)
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(out_path, "PNG")
+    print(f"[ok] QA Proof Sheet written: {out_path}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Render font thumbnail_1 and thumbnail_bg PNGs.")
     parser.add_argument("ttf", help="Path to generated .ttf file.")
@@ -180,6 +231,7 @@ def main() -> int:
     parser.add_argument("--hero-word", default=None, help="Optional hero showcase text.")
     parser.add_argument("--subtitle", default=None, help="Short aesthetic quote line (no 'Handcrafted/Typeface' taglines).")
     parser.add_argument("--theme-mode", choices=["dark", "light"], default="light")
+    parser.add_argument("--no-qa-sheet", action="store_true", help="Skip generating internal metric QA proof sheet.")
     args = parser.parse_args()
 
     ttf_path = Path(args.ttf)
@@ -196,6 +248,8 @@ def main() -> int:
         theme_mode=args.theme_mode,
     )
     render_specimen_clean(ttf_path, args.font_name, out_dir / f"02_{slug}_thumbnail_1.png")
+    if not args.no_qa_sheet:
+        render_qa_sheet(ttf_path, args.font_name, out_dir / f"{slug}_qa_sheet.png", sample_word=args.hero_word or "The AVATAR Wave")
     return 0
 
 

@@ -30,6 +30,15 @@ DESCENDER = -200
 CAP_HEIGHT = 720
 X_HEIGHT = 500
 
+CAPS_ROUND = set("CGOSU")
+LOWER_FLAT = set("mnrvwxz")
+LOWER_ROUND = set("aceosu")
+LOWER_ASC = set("bdhkl")
+LOWER_DESC = set("gpqy")
+DIGITS_ROUND = set("035689")
+DIGITS_FLAT = set("1247")
+PUNCT_KERN = set(".,:;'-!?\"")
+
 CHAR_TO_GLYPH_NAME = {
     " ": "space",
     "0": "zero", "1": "one", "2": "two", "3": "three", "4": "four",
@@ -108,6 +117,111 @@ def recording_to_tt_glyph(rec: RecordingPen, dx: float):
     return tt_pen.glyph()
 
 
+def transform_recording(rec: RecordingPen, scale: float, dy: float) -> tuple[RecordingPen, tuple[float, float, float, float] | None]:
+    """Apply uniform scale and vertical baseline shift to a RecordingPen."""
+    if abs(scale - 1.0) < 1e-6 and abs(dy) < 1e-6:
+        bp = BoundsPen(None)
+        rec.replay(bp)
+        return rec, bp.bounds
+    out = RecordingPen()
+    t_pen = TransformPen(out, (scale, 0.0, 0.0, scale, 0.0, dy))
+    rec.replay(t_pen)
+    bp = BoundsPen(None)
+    out.replay(bp)
+    return out, bp.bounds
+
+
+def compute_metric_adjustment(
+    ch: str,
+    bounds: tuple[float, float, float, float],
+    ref_x_height: float,
+    ref_asc_y: float,
+    is_pixel: bool,
+) -> tuple[float, float]:
+    """Return (uniform_scale, dy) to lock baseline, cap_height, x_height, and overshoot per glyph class."""
+    _, y_min, _, y_max = bounds
+    h = y_max - y_min
+    if h <= 10.0:
+        return 1.0, 0.0
+
+    t_ymin: float | None = None
+    t_ymax: float | None = None
+    cap_f = float(CAP_HEIGHT)
+
+    if "A" <= ch <= "Z":
+        if ch == "J":
+            t_ymax = cap_f
+        elif ch == "Q":
+            t_ymax = cap_f + 14.0
+        elif ch == "A":
+            t_ymin, t_ymax = 0.0, cap_f + 14.0
+        elif ch in ("V", "W"):
+            t_ymin, t_ymax = -14.0, cap_f
+        elif ch in CAPS_ROUND:
+            t_ymin, t_ymax = -14.0, cap_f + 14.0
+        else:
+            t_ymin, t_ymax = 0.0, cap_f
+    elif "a" <= ch <= "z":
+        if ch in LOWER_FLAT:
+            t_ymin, t_ymax = 0.0, ref_x_height
+        elif ch in LOWER_ROUND:
+            t_ymin, t_ymax = -12.0, ref_x_height + 12.0
+        elif ch in LOWER_ASC:
+            t_ymin = -10.0 if ch == "b" else 0.0
+            t_ymax = ref_asc_y
+        elif ch in ("i", "t"):
+            t_ymin = 0.0
+        elif ch == "f":
+            t_ymax = ref_asc_y
+        elif ch in LOWER_DESC:
+            t_ymax = ref_x_height + (10.0 if ch in ("g", "q") else 0.0)
+        # 'j' has both dot and descender tail -> preserve natural alignment
+    elif ch in DIGITS_ROUND:
+        t_ymin, t_ymax = -12.0, cap_f + 12.0
+    elif ch in DIGITS_FLAT:
+        t_ymin, t_ymax = 0.0, cap_f
+
+    if is_pixel:
+        if t_ymin is not None:
+            return 1.0, float(t_ymin - y_min)
+        if t_ymax is not None:
+            return 1.0, float(t_ymax - y_max)
+        return 1.0, 0.0
+
+    s_uni = 1.0
+    if t_ymin is not None and t_ymax is not None and h > 40.0:
+        raw_s = (t_ymax - t_ymin) / h
+        if abs(raw_s - 1.0) > 0.02:
+            s_uni = max(0.86, min(1.14, raw_s))
+        dy = t_ymin - y_min * s_uni
+        return s_uni, float(dy)
+    if t_ymin is not None:
+        return 1.0, float(t_ymin - y_min)
+    if t_ymax is not None:
+        return 1.0, float(t_ymax - y_max)
+    return 1.0, 0.0
+
+
+def estimate_stroke_width_upm(ink_mask: np.ndarray, unit_scale: float) -> float | None:
+    """Estimate median glyph stem thickness in font units via horizontal/vertical run-length scan."""
+    if not np.any(ink_mask):
+        return None
+    runs: list[int] = []
+    for axis_arr in (ink_mask, ink_mask.T):
+        padded = np.pad(axis_arr.astype(np.int8), ((0, 0), (1, 1)), mode="constant")
+        diffs = np.diff(padded, axis=1)
+        starts = np.nonzero(diffs == 1)
+        ends = np.nonzero(diffs == -1)
+        lengths = ends[1] - starts[1]
+        valid = lengths[lengths >= 3]
+        if len(valid) > 0:
+            # Take lower 40% of runs per scan to capture stem thickness rather than long horizontal bars
+            runs.append(int(np.percentile(valid, 35)))
+    if not runs:
+        return None
+    return float(min(runs) * unit_scale)
+
+
 def estimate_slant_deg(masks: list[np.ndarray]) -> float:
     """Estimate dominant italic/calligraphy slant in degrees from glyph ink strokes."""
     slopes = []
@@ -140,12 +254,13 @@ def build_scanline_envelope(
     shift_x_font: float,
     slant_deg: float,
     y_samples: np.ndarray,
+    glyph_scale: float = 1.0,
+    dy_font: float = 0.0,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Build deskewed left(y) and right(y) contour edges across y_samples in font units.
     Deskewing along slant_angle makes slanted stems/glyphs align vertically for accurate optical kerning.
     """
-    h_px, w_px = ink_mask.shape
     tan_s = math.tan(math.radians(slant_deg))
     left = np.full(len(y_samples), np.inf, dtype=np.float64)
     right = np.full(len(y_samples), -np.inf, dtype=np.float64)
@@ -154,8 +269,9 @@ def build_scanline_envelope(
     if len(ys_px) == 0:
         return left, right
 
-    x_font = xs_px * scale_to_upm + shift_x_font
-    y_font = (baseline_px - ys_px) * scale_to_upm
+    eff_scale = scale_to_upm * glyph_scale
+    x_font = xs_px * eff_scale + shift_x_font
+    y_font = (baseline_px - ys_px) * eff_scale + dy_font
     x_deskew = x_font - y_font * tan_s
 
     step = y_samples[1] - y_samples[0]
@@ -169,6 +285,37 @@ def build_scanline_envelope(
     return left, right
 
 
+def compute_optical_sidebearings(
+    left_raw: np.ndarray,
+    right_raw: np.ndarray,
+    y_samples: np.ndarray,
+    ch: str,
+    x_min: float,
+    x_max: float,
+    base_sb: float,
+    tightness_factor: float,
+    ref_x_height: float,
+) -> tuple[int, int]:
+    """Compute shape-aware optical sidebearings based on core-zone contour inset."""
+    min_sb = 16.0 * tightness_factor
+    if ch in PUNCT_KERN:
+        sb = int(round(max(min_sb, base_sb * 0.80)))
+        return sb, sb
+
+    y_hi = CAP_HEIGHT * 0.85 if ("A" <= ch <= "Z" or "0" <= ch <= "9") else ref_x_height * 0.90
+    zone = (y_samples >= 24.0) & (y_samples <= y_hi)
+    valid_l = left_raw[zone]
+    valid_l = valid_l[np.isfinite(valid_l)]
+    valid_r = right_raw[zone]
+    valid_r = valid_r[np.isfinite(valid_r)]
+
+    inset_l = float(np.mean(valid_l - x_min)) if len(valid_l) > 0 else 0.0
+    inset_r = float(np.mean(x_max - valid_r)) if len(valid_r) > 0 else 0.0
+    sb_l = max(min_sb, base_sb - 0.45 * min(95.0, max(0.0, inset_l)))
+    sb_r = max(min_sb, base_sb - 0.45 * min(95.0, max(0.0, inset_r)))
+    return int(round(sb_l)), int(round(sb_r))
+
+
 def compute_core_optical_gap(
     l_right: np.ndarray,
     r_left: np.ndarray,
@@ -177,15 +324,13 @@ def compute_core_optical_gap(
     core_y_max: float,
     adv_l: float,
 ) -> float | None:
-    """Compute area-weighted visual gap in the core zone (baseline .. x-height) ignoring swash overhangs."""
+    """Compute weighted optical visual gap in the target vertical zone."""
     core_mask = (y_samples >= core_y_min) & (y_samples <= core_y_max)
-    # Dilate row-matching slightly within core so angled strokes interact cleanly
     valid_gaps = []
     for i in np.nonzero(core_mask)[0]:
         lr = l_right[i]
         if not np.isfinite(lr):
             continue
-        # Look within +-12 font units vertically on right glyph
         lo = max(0, i - 2)
         hi = min(len(y_samples), i + 3)
         rl_slice = r_left[lo:hi]
@@ -196,10 +341,9 @@ def compute_core_optical_gap(
     if not valid_gaps:
         return None
     gaps = np.array(valid_gaps, dtype=np.float64)
-    # Emphasize the tightest 35% of core rows so optical gap tracks closest core contours
-    gaps.sort()
-    k = max(1, int(len(gaps) * 0.35))
-    return float(np.mean(gaps[:k]))
+    p15 = float(np.percentile(gaps, 15))
+    med = float(np.median(gaps))
+    return 0.30 * p15 + 0.70 * med
 
 
 def min_collision_clearance(
@@ -398,8 +542,34 @@ def build_font(config_path: Path, allow_clipped: bool = False) -> Path:
     ref_cap_px = float(np.median(upper_heights)) if upper_heights else float(char_cells[0][1].shape[0] * 0.60)
     scale_to_upm = CAP_HEIGHT / max(20.0, ref_cap_px)
 
+    # Trace all glyphs first so global metrics (x-height, ascender height, stroke weights) are calibrated together
+    raw_items: list[dict] = []
+    seen_gnames: set[str] = set()
+    x_heights: list[float] = []
+    asc_tops: list[float] = []
+
+    for ch, mask, base_px in char_cells:
+        gname = glyph_name_for_char(ch)
+        if gname in seen_gnames or gname in (".notdef", "space"):
+            continue
+        rec, bounds = trace_mask_to_recording(mask, base_px, scale_to_upm, alphamax, turdsize)
+        if rec is None or bounds is None:
+            continue
+        seen_gnames.add(gname)
+        _, y_min, _, y_max = bounds
+        if ch in (LOWER_FLAT | LOWER_ROUND):
+            x_heights.append(float(y_max - y_min))
+        if ch in LOWER_ASC:
+            asc_tops.append(float(y_max))
+        raw_items.append({"ch": ch, "gname": gname, "mask": mask, "base_px": base_px, "rec": rec, "bounds": bounds})
+
+    ref_x_height = float(np.clip(np.median(x_heights), 420.0, 600.0)) if x_heights else float(X_HEIGHT)
+    ref_asc_y = float(np.clip(np.median(asc_tops), float(CAP_HEIGHT) - 10.0, float(ASCENDER) + 60.0)) if asc_tops else float(max(CAP_HEIGHT, 740))
+    metric_lock = bool(style.get("metric_lock", connection_mode != "connected_script" and not style.get("allow_bounce", False)))
+    is_pixel = (curve_mode == "pixel")
+
     if slant_cfg == "auto":
-        sample_masks = [m for ch, m, _ in char_cells if ("A" <= ch <= "Z") or ("a" <= ch <= "z")]
+        sample_masks = [it["mask"] for it in raw_items if ("A" <= it["ch"] <= "Z") or ("a" <= it["ch"] <= "z")]
         slant_deg = estimate_slant_deg(sample_masks)
     else:
         slant_deg = float(slant_cfg)
@@ -408,7 +578,7 @@ def build_font(config_path: Path, allow_clipped: bool = False) -> Path:
         tightness_factor = float(tightness)
     else:
         tightness_factor = {"tight": 0.78, "normal": 1.0, "loose": 1.32}.get(str(tightness), 1.0)
-    base_sb = 52.0 * tightness_factor
+    base_sb = 54.0 * tightness_factor
 
     glyph_order = [".notdef", "space"]
     cmap: dict[int, str] = {0x20: "space"}
@@ -428,15 +598,26 @@ def build_font(config_path: Path, allow_clipped: bool = False) -> Path:
     gname_by_char: dict[str, str] = {}
     global_y_min = float(DESCENDER)
     global_y_max = float(ASCENDER)
+    upper_weights: dict[str, float] = {}
+    lower_weights: dict[str, float] = {}
 
     mono_advance = int(round(max(580, 620 * tightness_factor)))
 
-    for ch, mask, base_px in char_cells:
-        gname = glyph_name_for_char(ch)
-        if gname in glyphs:
-            continue
-        rec, bounds = trace_mask_to_recording(mask, base_px, scale_to_upm, alphamax, turdsize)
-        if rec is None or bounds is None:
+    for it in raw_items:
+        ch = it["ch"]
+        gname = it["gname"]
+        mask = it["mask"]
+        base_px = it["base_px"]
+        rec = it["rec"]
+        bounds = it["bounds"]
+
+        if metric_lock:
+            s_uni, dy_snap = compute_metric_adjustment(ch, bounds, ref_x_height, ref_asc_y, is_pixel)
+        else:
+            s_uni, dy_snap = 1.0, 0.0
+
+        rec, bounds = transform_recording(rec, s_uni, dy_snap)
+        if bounds is None:
             continue
 
         x_min, y_min, x_max, y_max = bounds
@@ -444,13 +625,20 @@ def build_font(config_path: Path, allow_clipped: bool = False) -> Path:
         global_y_max = max(global_y_max, float(y_max))
         raw_w = x_max - x_min
 
+        sw = estimate_stroke_width_upm(mask, scale_to_upm * s_uni)
+        if sw is not None:
+            if "A" <= ch <= "Z":
+                upper_weights[ch] = sw
+            elif "a" <= ch <= "z":
+                lower_weights[ch] = sw
+
         if connection_mode == "monospace":
             shift_x = int(round((mono_advance - raw_w) / 2.0 - x_min))
             lsb = int(round((mono_advance - raw_w) / 2.0))
             adv = mono_advance
         else:
-            sb_l = int(round(base_sb))
-            sb_r = int(round(base_sb))
+            raw_l, raw_r = build_scanline_envelope(mask, base_px, scale_to_upm, 0.0, 0.0, y_samples, s_uni, dy_snap)
+            sb_l, sb_r = compute_optical_sidebearings(raw_l, raw_r, y_samples, ch, x_min, x_max, base_sb, tightness_factor, ref_x_height)
             shift_x = int(round(sb_l - x_min))
             lsb = sb_l
             adv = int(round(raw_w + sb_l + sb_r))
@@ -464,29 +652,46 @@ def build_font(config_path: Path, allow_clipped: bool = False) -> Path:
         gname_by_char[ch] = gname
 
         # Finalize deskewed envelope in actual glyph coordinates
-        envelopes[gname] = build_scanline_envelope(mask, base_px, scale_to_upm, shift_x, slant_deg, y_samples)
+        envelopes[gname] = build_scanline_envelope(mask, base_px, scale_to_upm, shift_x, slant_deg, y_samples, s_uni, dy_snap)
+
+    if metric_lock:
+        print(f"[ok] Metric Lock active ({'pixel-snap' if is_pixel else 'class-normalized'}): cap={CAP_HEIGHT} xHeight={round(ref_x_height)} asc={round(ref_asc_y)}")
+
+    for label, wmap in (("upper", upper_weights), ("lower", lower_weights)):
+        if len(wmap) >= 4:
+            med_w = float(np.median(list(wmap.values())))
+            outliers = [f"'{c}'={w:.0f}u" for c, w in sorted(wmap.items()) if med_w > 0 and abs(w - med_w) / med_w > 0.24]
+            if outliers:
+                print(f"[warn] Stroke weight outliers ({label} median={med_w:.0f}u): {', '.join(outliers[:10])}")
+            else:
+                print(f"[ok] Stroke weight consistent ({label} median={med_w:.0f}u)")
 
     # Compute Deskewed Optical Contour Pair Kerning (GPOS)
     kern_pairs: dict[tuple[str, str], int] = {}
     if connection_mode != "monospace":
-        target_core_gap = (96.0 if connection_mode == "swash_tuck" else 108.0) * tightness_factor
-        hard_min_gap = 78.0 * tightness_factor
-        letter_names = [
+        target_core_gap = (94.0 if connection_mode == "swash_tuck" else 104.0) * tightness_factor
+        hard_min_gap = 54.0 * tightness_factor
+        kern_glyphs = [
             g for g in glyph_order
             if g not in {".notdef", "space"} and (
                 ("A" <= char_by_gname[g] <= "Z") or
                 ("a" <= char_by_gname[g] <= "z") or
-                ("0" <= char_by_gname[g] <= "9")
+                ("0" <= char_by_gname[g] <= "9") or
+                (char_by_gname[g] in PUNCT_KERN)
             )
         ]
 
-        for lg in letter_names:
+        for lg in kern_glyphs:
             l_ch = char_by_gname[lg]
             adv_l = float(metrics[lg][0])
             _, l_right = envelopes[lg]
-            for rg in letter_names:
+            l_is_punct = l_ch in PUNCT_KERN
+            for rg in kern_glyphs:
                 r_ch = char_by_gname[rg]
                 r_left, _ = envelopes[rg]
+                r_is_punct = r_ch in PUNCT_KERN
+                if l_is_punct and r_is_punct:
+                    continue
 
                 # In connected_script, lowercase-to-lowercase joins around lower x-height
                 if connection_mode == "connected_script" and ("a" <= l_ch <= "z") and ("a" <= r_ch <= "z"):
@@ -499,17 +704,28 @@ def build_font(config_path: Path, allow_clipped: bool = False) -> Path:
                         delta += (-14.0 - min_clr)
                     kval = int(round(delta))
                 else:
-                    core_gap = compute_core_optical_gap(l_right, r_left, y_samples, 20.0, X_HEIGHT * 0.90, adv_l)
+                    y_lo, y_hi = 24.0, ref_x_height * 0.84
+                    tgt_gap = target_core_gap
+                    if l_is_punct or r_is_punct:
+                        punct_env = l_right if l_is_punct else r_left
+                        py = y_samples[np.isfinite(punct_env)]
+                        if len(py) == 0:
+                            continue
+                        y_lo = float(np.min(py)) - 16.0
+                        y_hi = float(np.max(py)) + 16.0
+                        tgt_gap = target_core_gap * 0.85
+
+                    core_gap = compute_core_optical_gap(l_right, r_left, y_samples, y_lo, y_hi, adv_l)
                     if core_gap is None:
                         continue
-                    delta = target_core_gap - core_gap
-                    # Guard against ANY collision across full height (ascenders/swashes/descenders)
-                    min_clr = min_collision_clearance(l_right, r_left, adv_l, delta, neighborhood=5)
+                    delta = tgt_gap - core_gap
+                    # Guard against collision across full vertical span
+                    min_clr = min_collision_clearance(l_right, r_left, adv_l, delta, neighborhood=2)
                     if min_clr is not None and min_clr < hard_min_gap:
                         delta += (hard_min_gap - min_clr)
                     kval = int(round(delta))
 
-                if abs(kval) >= 8 and abs(kval) <= 450:
+                if abs(kval) >= 6 and abs(kval) <= 480:
                     kern_pairs[(lg, rg)] = kval
 
     # Apply any explicit visual micro-tuning overrides from AI inspection
@@ -545,7 +761,7 @@ def build_font(config_path: Path, allow_clipped: bool = False) -> Path:
         sTypoLineGap=0,
         usWinAscent=actual_asc + 60,
         usWinDescent=abs(actual_desc) + 60,
-        sxHeight=X_HEIGHT,
+        sxHeight=int(round(ref_x_height)),
         sCapHeight=CAP_HEIGHT,
     )
     fb.setupPost(italicAngle=-slant_deg)

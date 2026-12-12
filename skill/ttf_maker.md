@@ -124,12 +124,13 @@ Run:
 python3 scripts/build_ttf.py work/font_config.json
 ```
 
-### How the Optical Kerning Engine Solves the `"T  he"` & `"AV"` Problem
-Unlike naive bounding-box spacing (which measures `T`'s wide rightmost swash tip against `h`'s leftmost x-coord and pushes `"he"` miles away -> `"T   he"`):
-1. **Baseline Alignment & Slant Deskew**: Estimates true stroke slant angle across stems, then transforms `(x, y)` contour scanlines along the slant slope `x - y * tan(theta)` so italicized/calligraphic glyphs are compared accurately without false collision boxes!
-2. **Core Optical Zone (`y = 20 .. 0.90 * xHeight`)**: Calculates horizontal distance between the right contour of Glyph 1 and left contour of Glyph 2 **purely inside the main body zone** — ignoring `T`'s upper swash roof! That naturally tucks `"h"` and `"e"` cleanly underneath `T`'s flourish!
-3. **Full-Height Collision Guard**: Scans `0 .. Ascender` across vertical neighborhoods (`+/- 3` scanline bands) to guarantee tall stems/ascenders (`T` crossbar vs `h` stem) maintain a crisp minimum optical clearance (`hard_min_gap`) and NEVER crash into each other!
-4. **Post-Render Micro-Tuning (`kern_overrides`)**: Any subtle visual adjustment (`"Th": -24`, `"AV": 15`, `"To": -18`, etc.) adds directly on top of the optical baseline in `< 0.5s` per rebuild.
+### How the Metric Lock & Optical Kerning Engine Works
+Unlike naive bounding-box scaling/spacing (which causes floating baselines, inconsistent `x-height`, or wide gaps like `"T  he"` / `"V  e"`):
+1. **Class-Based Metric Locking (`metric_lock`)**: Automatically snaps flat caps (`E,F,H,I,L,T,Z`), pointed/round caps (`A,C,G,O,S,V,W` with ±14u optical overshoot), lowercase x-height body (`a,c,e,m,n,o,r,s,u,v,w,x,z`), ascenders (`b,d,h,k,l`), and descender tops (`g,p,q,y`) onto clean typographic baselines (`pixel` mode shifts Y only without distorting pixel block grid; `connected_script` or `"allow_bounce": true` preserves organic bounce/joins).
+2. **Stroke Weight Consistency Audit**: Scans median stem thickness across `A-Z` and `a-z` and prints `[warn] Stroke weight outliers` if any letter is noticeably thicker/thinner (`> ±24%`) so you can fix only outlier glyphs before packaging.
+3. **Optical Sidebearings & Slant Deskew**: Adjusts left/right sidebearings from actual core contour inset (wider on straight walls `H/I`, tighter on open diagonals `V/A/T`) and transforms contour scanlines along slant angle `x - y * tan(theta)` before kerning.
+4. **Core Optical Zone + Punctuation Kerning**: Measures weighted core visual gap (`24 .. 0.84 * xHeight`) for letters, digits, AND punctuation (`. , : ; ' " - ! ?`) while guarding full-height collision clearance.
+5. **Post-Render Micro-Tuning (`kern_overrides`)**: Any subtle visual adjustment (`"Th": -24`, `"AV": 15`, `"To": -18`, etc.) adds directly on top of the optical baseline in `< 0.5s` per rebuild.
 
 ---
 
@@ -151,12 +152,13 @@ python3 scripts/render_specimen.py output/wijaya/wijaya.ttf \
   --subtitle "Every dawn writes a new story" \
   --theme-mode light
 ```
-This outputs TWO numbered files (`01_` = main storefront display):
+This outputs THREE PNGs (`01_` = main storefront display, `02_` = clean specimen, and `<slug>_qa_sheet.png` = internal baseline/x-height/weight proof automatically skipped by `pack_output.py`):
 - `output/wijaya/01_wijaya_thumbnail_bg.png`: High-contrast themed showcase card (`wijaya` hero typography + sample words + clean frame) as **`01_`** storefront cover!
 - `output/wijaya/02_wijaya_thumbnail_1.png`: Clean black-on-white typography & kerning test sheet (`The Quick Brown Fox`, `AVATAR Wave To Yo`, `Hamburgefontsiv`, `MINIMUM`, full `A-Z a-z 0-9 !?&`) rendered with **real HarfBuzz `kern` GPOS shaping**.
+- `output/wijaya/wijaya_qa_sheet.png`: Internal visual proof sheet with green baseline, blue x-height, red cap-height guides + `HHHOOO HOH nnnooo non` rhythm & weight check.
 
 ### Step 4B: Mandatory Visual Inspection & Micro-Tuning Loop (Max 2 Iterations)
-Open **BOTH** `01_wijaya_thumbnail_bg.png` and `02_wijaya_thumbnail_1.png` using your image viewer tool and verify EVERY item below before uploading:
+Open **`01_wijaya_thumbnail_bg.png`**, **`02_wijaya_thumbnail_1.png`**, and **`wijaya_qa_sheet.png`** using your image viewer tool and verify EVERY item below before uploading:
 - **Zero Cropped / Flat-Cut Glyphs Check (TOP, BOTTOM, LEFT, RIGHT)**:
   - Inspect full glyph showcase (`A-Z a-z 0-9 !?&`) in `02_wijaya_thumbnail_1.png`: make sure descender loops/tails (`f, g, j, p, q, y, z`) are **completely rounded/pointed and intact — NEVER cut flat horizontally at the bottom**!
   - Make sure tall caps/ascenders (`A-Z, b, d, h, k, l`) are NOT clipped flat at the top, and wide swashes (`T, S, Q, W, f, y`) are NOT sliced off on left or right!
