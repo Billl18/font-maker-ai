@@ -43,13 +43,15 @@ Before calling any image generation tool, write `work/style_blueprint.txt`:
 - **Mode 2 (`02_Referensi_Gaya`)**: Explicitly list **~60–70% DNA kept** AND **~30–40% concrete edits** (e.g., convert rounded ball terminals into crisp chiseled spurs, widen counters on `a/e/s`, redesign `T/S/R/Q` swashes, alter crossbar curve on `A/H/f/t`, adjust x-height proportion) so the generated font is copyright-safe.
 - **Mode 3 (`AUTO MESIN`)**: State the balanced-selected **Category** (`Serif` / `SansSerif` / `Display` / `Handwritten` / `Formal` / `Brush`), confirm visual contrast against inspected `MESIN_*.png` specimens, specify your **1-Word Reference Concept Prompt** for `work/mesin_ref.png` (or flexible remix split e.g. ~50% kept / ~50% modified if remixing a past `MESIN_*.png`), stroke contrast, slant, terminals, and aesthetic personality.
 
-### C. Aesthetic Naming Convention & Anti-Double Registry (`_used_font_names.txt`)
+### C. Pronounceable Random Naming Convention & Anti-Double Registry (`_used_font_names.txt`)
 - **Mandatory Unique Name Check**: Before finalizing `<slug>` / `font_name`, ALWAYS read **`_used_font_names.txt`** inside Google Drive `TTF Maker / Sudah Dieksekusi/` (create it on first run if missing; keep ONLY **1** file `_used_font_names.txt` without duplicating) plus the queried `MESIN_` entries, and ensure your chosen `<slug>` / `font_name` is **100% unused** (case-insensitive check across ALL past Queue & Auto fonts)!
-- Choose **1–2 aesthetic vocabulary words** mixing **Indonesian & foreign (Latin/French/Japanese/Nordic/Sanskrit/Arabic-inspired) elegance** that match the font's personality:
-- Examples: `wijaya`, `nirmala`, `senja`, `aksara`, `kaldera`, `lumiere`, `solenne`, `velora`, `kintsugi`, `zafirah`, `nadira`, `mahika`, `seraphis`, `altair`, `kirana`, `palapa`, `sandhya`.
+- **Random Pronounceable Name (Vowel–Consonant Pattern, No Meaning Required)**:
+  - The font name does **NOT** have to be a real or meaningful aesthetic dictionary word!
+  - Generate a **random, smooth-sounding 1-word name** (5–8 letters) built by alternating **consonants and vowels** (`CVCVCV` / `CVCVC` / `VCVCV`, avoiding harsh consonant clusters) so it rolls off the tongue effortlessly even with zero dictionary meaning.
+  - Examples of vibe/pattern (always invent fresh unused ones): `kovara`, `reluna`, `taviro`, `zuriko`, `sorava`, `melona`, `vokira`, `lariso`, `davena`, `novika`.
 - Rules:
-  - **File & folder slug (`slug`)**: strictly lowercase ASCII `[a-z0-9_]` without spaces or hyphens (prefer single word like `wijaya`, or `senja_kara`). Example: `wijaya.ttf`, `01_wijaya_thumbnail_bg.png`, `02_wijaya_thumbnail_1.png`, uploaded inside folder `<slug>/` -> `wijaya/`.
-  - **Display `font_name`**: Title Case matching the slug, e.g., `"Wijaya"` or `"Senja Kara"`.
+  - **File & folder slug (`slug`)**: strictly lowercase ASCII `[a-z0-9_]` without spaces or hyphens (single random pronounceable word like `kovara` or `reluna`). Example: `kovara.ttf`, `01_kovara_thumbnail_bg.png`, `02_kovara_thumbnail_1.png`, uploaded inside `<slug>.zip`.
+  - **Display `font_name`**: Title Case matching the slug, e.g., `"Kovara"` or `"Reluna"`.
 
 ---
 
