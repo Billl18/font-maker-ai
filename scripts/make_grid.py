@@ -15,19 +15,48 @@ DEFAULT_SHEETS = [
 ]
 
 
-def generate_grids(out_dir: Path, cell_w: int = 360, cell_h: int = 420) -> Path:
-    out_dir.mkdir(parents=True, exist_ok=True)
-    margin = 56
-    gap = 36
-    manifest: dict = {
-        "cell_w": cell_w,
-        "cell_h": cell_h,
+GRID_PRESETS = {
+    "standard": {
+        "cell_w": 360,
+        "cell_h": 420,
         "guides_rel": {
             "cap_y": 0.22,
             "x_height_y": 0.40,
             "baseline_y": 0.65,
             "descender_y": 0.86,
         },
+    },
+    "ornate": {
+        "cell_w": 520,
+        "cell_h": 560,
+        "guides_rel": {
+            "cap_y": 0.24,
+            "x_height_y": 0.41,
+            "baseline_y": 0.62,
+            "descender_y": 0.89,
+        },
+    },
+}
+
+
+def generate_grids(
+    out_dir: Path,
+    cell_w: int | None = None,
+    cell_h: int | None = None,
+    preset: str = "standard",
+) -> Path:
+    cfg = GRID_PRESETS.get(preset, GRID_PRESETS["standard"])
+    cw = int(cell_w if cell_w is not None else cfg["cell_w"])
+    ch_px = int(cell_h if cell_h is not None else cfg["cell_h"])
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    margin = 56
+    gap = 36
+    manifest: dict = {
+        "preset": preset,
+        "cell_w": cw,
+        "cell_h": ch_px,
+        "guides_rel": dict(cfg["guides_rel"]),
         "sheets": [],
     }
 
@@ -37,8 +66,8 @@ def generate_grids(out_dir: Path, cell_w: int = 360, cell_h: int = 420) -> Path:
     font = ImageFont.load_default()
 
     for filename, chars, cols, rows in DEFAULT_SHEETS:
-        w = margin * 2 + cols * cell_w + (cols - 1) * gap
-        h = margin * 2 + rows * cell_h + (rows - 1) * gap
+        w = margin * 2 + cols * cw + (cols - 1) * gap
+        h = margin * 2 + rows * ch_px + (rows - 1) * gap
         img = Image.new("RGB", (w, h), (255, 255, 255))
         draw = ImageDraw.Draw(img)
 
@@ -46,14 +75,14 @@ def generate_grids(out_dir: Path, cell_w: int = 360, cell_h: int = 420) -> Path:
         for idx, ch in enumerate(chars):
             r = idx // cols
             c = idx % cols
-            x0 = margin + c * (cell_w + gap)
-            y0 = margin + r * (cell_h + gap)
-            x1 = x0 + cell_w
-            y1 = y0 + cell_h
+            x0 = margin + c * (cw + gap)
+            y0 = margin + r * (ch_px + gap)
+            x1 = x0 + cw
+            y1 = y0 + ch_px
 
             draw.rectangle([x0, y0, x1, y1], outline=blue_border, width=2)
             for name, rel_y in manifest["guides_rel"].items():
-                gy = int(y0 + rel_y * cell_h)
+                gy = int(y0 + rel_y * ch_px)
                 color = blue_border if name == "baseline_y" else blue_guide
                 draw.line([(x0 + 4, gy), (x1 - 4, gy)], fill=color, width=2 if name == "baseline_y" else 1)
 
@@ -75,17 +104,18 @@ def generate_grids(out_dir: Path, cell_w: int = 360, cell_h: int = 420) -> Path:
 
     manifest_path = out_dir / "grid_manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    print(f"[ok] Generated {len(DEFAULT_SHEETS)} font grids ({w}x{h} max) + manifest at {out_dir}")
+    print(f"[ok] Generated {len(DEFAULT_SHEETS)} font grids ({preset}: {cw}x{ch_px} cell, {w}x{h} max) + manifest at {out_dir}")
     return manifest_path
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Create Non-Photo Blue font grid sheets.")
     parser.add_argument("--out-dir", default="scratch/grids", help="Output directory for grid PNGs.")
-    parser.add_argument("--cell-width", type=int, default=360, help="Cell pixel width.")
-    parser.add_argument("--cell-height", type=int, default=420, help="Cell pixel height.")
+    parser.add_argument("--preset", choices=["standard", "ornate"], default="standard", help="Grid sizing preset ('ornate' gives 520x560 cells for swashes & filigree).")
+    parser.add_argument("--cell-width", type=int, default=None, help="Optional cell pixel width override.")
+    parser.add_argument("--cell-height", type=int, default=None, help="Optional cell pixel height override.")
     args = parser.parse_args()
-    generate_grids(Path(args.out_dir), args.cell_width, args.cell_height)
+    generate_grids(Path(args.out_dir), args.cell_width, args.cell_height, preset=args.preset)
     return 0
 
 

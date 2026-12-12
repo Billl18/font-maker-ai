@@ -137,6 +137,7 @@ def compute_metric_adjustment(
     ref_x_height: float,
     ref_asc_y: float,
     is_pixel: bool,
+    swash_safe: bool = False,
 ) -> tuple[float, float]:
     """Return (uniform_scale, dy) to lock baseline, cap_height, x_height, and overshoot per glyph class."""
     _, y_min, _, y_max = bounds
@@ -190,15 +191,26 @@ def compute_metric_adjustment(
 
     s_uni = 1.0
     if t_ymin is not None and t_ymax is not None and h > 40.0:
-        raw_s = (t_ymax - t_ymin) / h
+        target_h = t_ymax - t_ymin
+        # Preserve sweeping decorative swashes without shrinking the glyph body
+        if swash_safe and h > target_h * 1.18:
+            dy = float(t_ymin - y_min) if abs(t_ymin - y_min) <= 55.0 else 0.0
+            return 1.0, dy
+        raw_s = target_h / h
         if abs(raw_s - 1.0) > 0.02:
             s_uni = max(0.86, min(1.14, raw_s))
         dy = t_ymin - y_min * s_uni
         return s_uni, float(dy)
     if t_ymin is not None:
-        return 1.0, float(t_ymin - y_min)
+        dy = float(t_ymin - y_min)
+        if swash_safe and abs(dy) > 65.0:
+            dy = 0.0
+        return 1.0, dy
     if t_ymax is not None:
-        return 1.0, float(t_ymax - y_max)
+        dy = float(t_ymax - y_max)
+        if swash_safe and abs(dy) > 65.0:
+            dy = 0.0
+        return 1.0, dy
     return 1.0, 0.0
 
 
@@ -433,7 +445,7 @@ def build_font(config_path: Path, allow_clipped: bool = False) -> Path:
 
     alphamax_map = {"smooth": 1.15, "balanced": 0.85, "sharp": 0.25, "pixel": 0.0}
     alphamax = alphamax_map.get(curve_mode, 1.0)
-    turdsize = int(style.get("turdsize", 4))
+    manifest_preset = "standard"
 
     # Load character masks either from grid manifest/sheets or explicit char->image map
     char_cells: list[tuple[str, np.ndarray, float]] = []  # (char, mask, baseline_px_in_cell)
@@ -444,6 +456,7 @@ def build_font(config_path: Path, allow_clipped: bool = False) -> Path:
     filled_sheets = cfg.get("filled_sheets") or cfg.get("rendered_sheets")
     if manifest_path:
         manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8-sig"))
+        manifest_preset = str(manifest.get("preset", "standard"))
         rel_base = manifest["guides_rel"]["baseline_y"]
         for idx, sh in enumerate(manifest["sheets"]):
             if filled_sheets and idx < len(filled_sheets):
@@ -502,6 +515,10 @@ def build_font(config_path: Path, allow_clipped: bool = False) -> Path:
                 char_cells.append((ch, mask, rel_base * arr.shape[0]))
     else:
         raise ValueError("Config must specify either 'manifest' or 'glyph_images'.")
+
+    swash_safe = bool(style.get("swash_safe", connection_mode == "swash_tuck" or manifest_preset == "ornate"))
+    default_turd = 2 if (swash_safe or manifest_preset == "ornate") else 4
+    turdsize = int(style.get("turdsize", default_turd))
 
     if missing_cells or gutter_leaks:
         issues = []
@@ -612,7 +629,7 @@ def build_font(config_path: Path, allow_clipped: bool = False) -> Path:
         bounds = it["bounds"]
 
         if metric_lock:
-            s_uni, dy_snap = compute_metric_adjustment(ch, bounds, ref_x_height, ref_asc_y, is_pixel)
+            s_uni, dy_snap = compute_metric_adjustment(ch, bounds, ref_x_height, ref_asc_y, is_pixel, swash_safe=swash_safe)
         else:
             s_uni, dy_snap = 1.0, 0.0
 
@@ -657,10 +674,11 @@ def build_font(config_path: Path, allow_clipped: bool = False) -> Path:
     if metric_lock:
         print(f"[ok] Metric Lock active ({'pixel-snap' if is_pixel else 'class-normalized'}): cap={CAP_HEIGHT} xHeight={round(ref_x_height)} asc={round(ref_asc_y)}")
 
+    weight_tol = 0.30 if swash_safe else 0.24
     for label, wmap in (("upper", upper_weights), ("lower", lower_weights)):
         if len(wmap) >= 4:
             med_w = float(np.median(list(wmap.values())))
-            outliers = [f"'{c}'={w:.0f}u" for c, w in sorted(wmap.items()) if med_w > 0 and abs(w - med_w) / med_w > 0.24]
+            outliers = [f"'{c}'={w:.0f}u" for c, w in sorted(wmap.items()) if med_w > 0 and abs(w - med_w) / med_w > weight_tol]
             if outliers:
                 print(f"[warn] Stroke weight outliers ({label} median={med_w:.0f}u): {', '.join(outliers[:10])}")
             else:

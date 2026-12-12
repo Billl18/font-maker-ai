@@ -60,7 +60,8 @@ Do **NOT** ask AI image generation to draw 76 random letters on a blank white pa
 ```bash
 python3 scripts/make_grid.py --out-dir work/grids
 ```
-This creates 3 template PNGs + `work/grids/grid_manifest.json` (`360x420` tall cells with light-blue guides, generous headroom, `baseline_y=0.65`, `descender_y=0.86`, and labels placed safely in the outer top gutter):
+*(Untuk gaya **Ornate / Victorian Swash / Display Penuh Sulur** dengan lekukan tipis & ekor spiral panjang, gunakan `--preset ornate` untuk kotak lebih lega `520×560` dan `turdsize=2` otomatis: `python3 scripts/make_grid.py --out-dir work/grids --preset ornate`.)*
+This creates 3 template PNGs + `work/grids/grid_manifest.json` (standard `360x420` or ornate `520x560` tall cells with light-blue guides, generous headroom, `baseline_y`, `descender_y`, and labels placed safely in the outer top gutter):
 - `sheet_1_upper.png`: Uppercase `A B C D E F G H I J K L M N O P Q R S T U V W X Y Z` (and 2 empty cells)
 - `sheet_2_lower.png`: Lowercase `a b c d e f g h i j k l m n o p q r s t u v w x y z` (and 2 empty cells)
 - `sheet_3_num_sym.png`: Digits & punctuation `0 1 2 3 4 5 6 7 8 9 . , ! ? - & : ' " / ( )`
@@ -80,6 +81,7 @@ Strict drawing constraints inside EVERY image-gen prompt:
 3. **CRITICAL 4-SIDED SAFE ZONE (TOP, BOTTOM, LEFT, RIGHT)**: Draw glyphs comfortably scaled inside each cell (~68–76% of box width/height) centered horizontally on the blue **baseline**, leaving at least **15–24 px of clean white margin inside all 4 sides** of every blue frame — **ZERO ink may leak outside boxes into the white gutters!**
    - **Descenders (`f, g, j, p, q, y, z`)**: loops/tails must finish cleanly above/on the bottom `descender_y` dashed line — NEVER touching or sliced flat by the bottom box border!
    - **Ascenders & Capitals (`T, S, Q, A, W, M, b, d, h, k, l`)**: flourishes, swashes, and widest serifs/crossbars must NEVER touch top, left, or right box borders!
+   - **Rule for Decorative / Rebel / Swash Styles (`--preset ornate`)**: Keep the **main flourishes/curls on Capitals (`A–Z`)**, descender loops (`g, j, y, z`), and right-side terminals (`e, r, t`), while keeping the core lowercase body clean so arbitrary typed words stay legible without crashing; NEVER draw detached floating lanterns/moons between unrelated letters.
 4. Keep **consistent stroke weight, contrast ratio, x-height, and italic slant angle** across Sheet 1 (`A-Z`), Sheet 2 (`a-z`), and Sheet 3 (`0-9 & punctuation`) so lowercase `e, h` harmonize naturally with uppercase `T, A`.
 
 ### Mandatory Pre-Trace Visual QA on Generated Grids (4-Side Clip & Alignment Audit)
@@ -126,7 +128,7 @@ python3 scripts/build_ttf.py work/font_config.json
 
 ### How the Metric Lock & Optical Kerning Engine Works
 Unlike naive bounding-box scaling/spacing (which causes floating baselines, inconsistent `x-height`, or wide gaps like `"T  he"` / `"V  e"`):
-1. **Class-Based Metric Locking (`metric_lock`)**: Automatically snaps flat caps (`E,F,H,I,L,T,Z`), pointed/round caps (`A,C,G,O,S,V,W` with ±14u optical overshoot), lowercase x-height body (`a,c,e,m,n,o,r,s,u,v,w,x,z`), ascenders (`b,d,h,k,l`), and descender tops (`g,p,q,y`) onto clean typographic baselines (`pixel` mode shifts Y only without distorting pixel block grid; `connected_script` or `"allow_bounce": true` preserves organic bounce/joins).
+1. **Class-Based Metric Locking (`metric_lock` + `swash_safe`)**: Automatically snaps flat caps (`E,F,H,I,L,T,Z`), pointed/round caps (`A,C,G,O,S,V,W` with ±14u optical overshoot), lowercase x-height body (`a,c,e,m,n,o,r,s,u,v,w,x,z`), ascenders (`b,d,h,k,l`), and descender tops (`g,p,q,y`) onto clean typographic baselines. When `connection_mode: "swash_tuck"` or `--preset ornate` (`swash_safe`), letters with tall/deep decorative swashes preserve their full flourish scale instead of shrinking the main body (`pixel` mode shifts Y only; `connected_script` or `"allow_bounce": true` preserves organic bounce/joins).
 2. **Stroke Weight Consistency Audit**: Scans median stem thickness across `A-Z` and `a-z` and prints `[warn] Stroke weight outliers` if any letter is noticeably thicker/thinner (`> ±24%`) so you can fix only outlier glyphs before packaging.
 3. **Optical Sidebearings & Slant Deskew**: Adjusts left/right sidebearings from actual core contour inset (wider on straight walls `H/I`, tighter on open diagonals `V/A/T`) and transforms contour scanlines along slant angle `x - y * tan(theta)` before kerning.
 4. **Core Optical Zone + Punctuation Kerning**: Measures weighted core visual gap (`24 .. 0.84 * xHeight`) for letters, digits, AND punctuation (`. , : ; ' " - ! ?`) while guarding full-height collision clearance.
